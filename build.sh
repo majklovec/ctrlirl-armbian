@@ -2,7 +2,7 @@
 # build.sh
 #
 # Runs the Armbian build natively on the host.
-# Usage: ./build.sh [config-name]
+# Usage: ./build.sh [config-name] [Armbian options...]
 #   config-name defaults to "orangepi5-plus"
 #
 set -e
@@ -43,4 +43,4 @@ echo "=========================================="
 echo ""
 
 cd "$FRAMEWORK_DIR"
-exec ./compile.sh "$CONFIG_NAME"
+exec ./compile.sh "$CONFIG_NAME" "${@:2}"

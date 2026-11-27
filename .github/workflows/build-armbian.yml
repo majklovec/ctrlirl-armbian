@@ -1,0 +1,44 @@
+name: Build Armbian images
+
+on:
+    workflow_dispatch:
+    push:
+        branches: [main]
+        paths:
+            - .github/workflows/build-armbian.yml
+            - build.sh
+            - "userpatches/**"
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        name: Build ${{ matrix.config }}
+        runs-on: ${{ vars.ARMBIAN_RUNNER || 'ubuntu-24.04-arm' }}
+        strategy:
+            fail-fast: false
+            max-parallel: 2
+            matrix:
+                config: [orangepi5-plus, orangepi5-plus-emmc]
+
+        steps:
+            - name: Check out repository
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Build image
+              env:
+                  BUILD_CONFIG: ${{ matrix.config }}
+              run: ./build.sh "$BUILD_CONFIG" COMPRESS_OUTPUTIMAGE=sha,xz
+
+            - name: Upload image and checksum
+              uses: actions/upload-artifact@v7
+              with:
+                  name: armbian-${{ matrix.config }}
+                  path: |
+                      output/images/**/*.img.xz
+                      output/images/**/*.img.xz.sha
+                  compression-level: 0
+                  if-no-files-found: error

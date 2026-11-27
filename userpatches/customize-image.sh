@@ -217,7 +217,7 @@ if [[ "${BUILD_VARIANT:-sd}" == "emmc" ]]; then
 		/usr/local/sbin/ctrlirl-emmc-install.sh
 	install -m 0644 /tmp/overlay/etc/systemd/system/ctrlirl-emmc-install.service \
 		/etc/systemd/system/ctrlirl-emmc-install.service
-	systemctl enable ctrlirl-emmc-install.service 2>/dev/null || true
+	systemctl enable ctrlirl-emmc-install.service
 fi
 
 # ============================================================

@@ -4,20 +4,20 @@ Custom [Armbian](https://www.armbian.com) image builder for the **Orange Pi 5 Pl
 
 Two image variants are built from this repo:
 
-| Variant | Config | What it does |
-|---|---|---|
-| **SD card** | `orangepi5-plus` | Ready-to-run image, flash straight to an SD card and boot |
-| **eMMC** | `orangepi5-plus-emmc` | Same image + a first-boot service that auto-installs the system to the board's eMMC, then disables itself — remove the SD card when it's done |
+| Variant     | Config                | What it does                                                                                                                                  |
+| ----------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SD card** | `orangepi5-plus`      | Ready-to-run image, flash straight to an SD card and boot                                                                                     |
+| **eMMC**    | `orangepi5-plus-emmc` | Same image + a first-boot service that auto-installs the system to the board's eMMC, then disables itself — remove the SD card when it's done |
 
 ## What's in the image
 
 - **Base**: Armbian (Debian Resolute, `vendor` kernel branch, `sbc` tuning profile), headless — no desktop
 - **Hostname** `ctrlirl`, DNS via `systemd-resolved`, mDNS via Avahi (`ctrlirl.local`)
 - **Rockchip media stack, built from source at image build time**:
-  - [mpp (develop)](https://github.com/rockchip-linux/mpp) — hardware encode/decode
-  - [librga-rockchip](https://github.com/tsukumijima/librga-rockchip)
-  - [gstreamer-rockchip](https://github.com/JeffyCN/mirrors) (MPP + RGA plugins)
-  - [libv4l-rkmpp](https://github.com/JeffyCN/libv4l-rkmpp) (patched: `.mmap` entry removed to match the stock `libv4l-dev` struct)
+    - [mpp (develop)](https://github.com/rockchip-linux/mpp) — hardware encode/decode
+    - [librga-rockchip](https://github.com/tsukumijima/librga-rockchip)
+    - [gstreamer-rockchip](https://github.com/JeffyCN/mirrors) (MPP + RGA plugins)
+    - [libv4l-rkmpp](https://github.com/JeffyCN/libv4l-rkmpp) (patched: `.mmap` entry removed to match the stock `libv4l-dev` struct)
 - **CtrlIRL software**: [ctrlirl](https://github.com/majklovec/ctrlirl) in `/opt/ctrlirl` (installed with Bun) + the `ctrlirl-coder` package from the project apt repo
 - **USB/hardware**: Huawei 4G modem support (deterministic interface naming + MAC via `huawei-net`, storage ignored), capture-card symlinks (`hdmirx` for the HDMI RX, `usb_capture` for UVC devices), belaUI-friendly audio rules, USB storage automount
 - **Tuning**: XHCI IRQs pinned to big cores (`rk3588-configure-irq-affinity`), SPI bootloader disabled for eMMC boards, LED setup, `ttyFIQ0` console, `cma=128M`, `net.ifnames=0`, and sysctls for low-latency multicast (TTL 65, 8 MB `rmem_max`, no fb tunnels)
@@ -61,9 +61,9 @@ Any extra arguments are passed straight through to `compile.sh` (e.g. `COMPRESS_
 
 Run **Actions → Build Armbian images → Run workflow**, or push changes to `build.sh`, the workflow, `userpatches/`, or the release config to `main`. Both variants build in parallel, and each run publishes an `.img.xz` + SHA-256 artifact:
 
-| Artifact | Build command |
-|---|---|
-| `armbian-orangepi5-plus` | `./build.sh orangepi5-plus COMPRESS_OUTPUTIMAGE=sha,xz` |
+| Artifact                      | Build command                                                |
+| ----------------------------- | ------------------------------------------------------------ |
+| `armbian-orangepi5-plus`      | `./build.sh orangepi5-plus COMPRESS_OUTPUTIMAGE=sha,xz`      |
 | `armbian-orangepi5-plus-emmc` | `./build.sh orangepi5-plus-emmc COMPRESS_OUTPUTIMAGE=sha,xz` |
 
 The workflow defaults to GitHub's `ubuntu-24.04-arm` runner. If disk space runs out, set the repository Actions variable `ARMBIAN_RUNNER` to the label of a larger ARM64 Linux runner.
@@ -77,12 +77,12 @@ v1.2.3-Armbian_26.11_orangepi5-plus_resolute_...img.xz
 v1.2.3-Armbian_26.11_orangepi5-plus-emmc_resolute_...img.xz
 ```
 
-| Commit prefix | Version bump |
-|---|---|
-| `feat:` | minor |
-| `fix:` | patch |
-| `feat!:` / `BREAKING CHANGE:` | major |
-| `chore:` etc. | none |
+| Commit prefix                 | Version bump |
+| ----------------------------- | ------------ |
+| `feat:`                       | minor        |
+| `fix:`                        | patch        |
+| `feat!:` / `BREAKING CHANGE:` | major        |
+| `chore:` etc.                 | none         |
 
 `workflow_dispatch` runs builds only — no release is created.
 
@@ -96,5 +96,7 @@ sudo dd if=armbian_..._orangepi5-plus_....img.xz of=/dev/sdX bs=4M status=progre
 # auto-install to finish (see /var/log/ctrlirl-emmc-install.log),
 # then remove the SD card and reboot.
 ```
+
+Or use Etcher (https://www.balena.io/etcher/) to flash the images to SD cards.
 
 First login: `root` / `1234` (default Armbian credentials — change immediately). The image is reachable on the network as `ctrlirl.local` or via the MOTD status block on serial/TTL.

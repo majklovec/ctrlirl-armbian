@@ -1,3 +1,10 @@
+## [1.0.1](https://github.com/majklovec/ctrlirl-armbian/compare/v1.0.0...v1.0.1) (2026-11-27)
+
+
+### Bug Fixes
+
+* **release:** gate image upload on release publish, not version diff ([8131a89](https://github.com/majklovec/ctrlirl-armbian/commit/8131a89c22ea86dbb023fcd0c34b0ec46f1db1b6))
+
 # 1.0.0 (2026-11-27)
 
 

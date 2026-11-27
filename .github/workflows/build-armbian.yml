@@ -7,7 +7,10 @@ on:
         paths:
             - .github/workflows/build-armbian.yml
             - build.sh
-            - "userpatches/**"
+            - 'userpatches/**'
+            - package.json
+            - package-lock.json
+            - .releaserc.json
 
 permissions:
     contents: read
@@ -24,7 +27,7 @@ jobs:
 
         steps:
             - name: Check out repository
-              uses: actions/checkout@v7
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
 
@@ -34,7 +37,7 @@ jobs:
               run: ./build.sh "$BUILD_CONFIG" COMPRESS_OUTPUTIMAGE=sha,xz
 
             - name: Upload image and checksum
-              uses: actions/upload-artifact@v7
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: armbian-${{ matrix.config }}
                   path: |
@@ -42,3 +45,66 @@ jobs:
                       output/images/**/*.img.xz.sha
                   compression-level: 0
                   if-no-files-found: error
+
+    release:
+        name: Release
+        needs: build
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        runs-on: ubuntu-24.04
+        permissions:
+            contents: write
+            issues: write
+            pull-requests: write
+        steps:
+            - name: Check out repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            - name: Setup Node.js
+              uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+              with:
+                  node-version: 22
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Semantic release
+              id: rel
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  BEFORE="$(node -p "require('./package.json').version" 2>/dev/null || echo '0.0.0')"
+                  npx semantic-release
+                  AFTER="$(node -p "require('./package.json').version" 2>/dev/null || echo '0.0.0')"
+                  if [[ "$BEFORE" != "$AFTER" ]]; then
+                      echo "new_version=$AFTER" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: Download images
+              if: ${{ steps.rel.outputs.new_version != '' }}
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+              with:
+                  pattern: armbian-*
+                  path: dist
+
+            - name: Rename images with semver
+              if: ${{ steps.rel.outputs.new_version != '' }}
+              run: |
+                  VER="v${{ steps.rel.outputs.new_version }}"
+                  mkdir -p dist/release
+                  for f in dist/*/*.img.xz*; do
+                      [ -e "$f" ] || continue
+                      mv "$f" "dist/release/${VER}-$(basename "$f")"
+                  done
+                  ls -lh dist/release/
+
+            - name: Upload release assets
+              if: ${{ steps.rel.outputs.new_version != '' }}
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  VER="v${{ steps.rel.outputs.new_version }}"
+                  gh release upload "$VER" dist/release/* --clobber

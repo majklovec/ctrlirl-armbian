@@ -76,25 +76,34 @@ jobs:
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
+                  # Latest release tag before this run ("" when there are none)
+                  BEFORE="$(gh release view --json tagName 2>/dev/null | jq -r '.tagName' || true)"
                   npx semantic-release
-                  # Detect a publish by looking up the release semantic-release just
-                  # created. (Comparing package.json before/after is unreliable: the
+                  # A publish is detected when the latest release tag advanced past
+                  # BEFORE. (Comparing package.json before/after is unreliable: the
                   # version is committed to the repo, so a release whose computed
                   # version equals the committed one looks like "no change" even
-                  # though a release was published.) Empty output = no release.
-                  gh release view --json tagName --jq '.tagName | ltrimstr("v")'
+                  # though it was published.)
+                  AFTER="$(gh release view --json tagName 2>/dev/null | jq -r '.tagName' || true)"
+                  if [ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ]; then
+                      echo "version=$AFTER" >> "$GITHUB_OUTPUT"
+                      echo "Published release $AFTER"
+                  else
+                      echo "No new release published (latest: ${AFTER:-none})."
+                  fi
 
             - name: Download images
-              if: ${{ steps.rel.outcome == 'success' }}
+              if: ${{ steps.rel.outputs.version != '' }}
               uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
               with:
                   pattern: armbian-*
                   path: dist
 
             - name: Rename images with semver
-              if: ${{ steps.rel.outcome == 'success' }}
+              if: ${{ steps.rel.outputs.version != '' }}
               run: |
-                  VER="v${{ steps.rel.output }}"
+                  # steps.rel.outputs.version is the full tag (e.g. v1.2.3)
+                  VER="${{ steps.rel.outputs.version }}"
                   mkdir -p dist/release
                   for f in dist/*/*.img.xz*; do
                       [ -e "$f" ] || continue
@@ -103,9 +112,14 @@ jobs:
                   ls -lh dist/release/
 
             - name: Upload release assets
-              if: ${{ steps.rel.outcome == 'success' }}
+              if: ${{ steps.rel.outputs.version != '' }}
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  VER="v${{ steps.rel.output }}"
+                  VER="${{ steps.rel.outputs.version }}"
+                  ls -1 dist/release/
+                  if ! compgen -G "dist/release/*.xz" > /dev/null; then
+                      echo "No image assets found in dist/release/ — nothing to upload." >&2
+                      exit 1
+                  fi
                   gh release upload "$VER" dist/release/* --clobber

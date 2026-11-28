@@ -1,6 +1,17 @@
 # CtrlIRL Armbian
 
+![ctrlirl](hero.svg)
+
+<div style="float: left; margin-right: 20px;">
+<img src="logo-ctrlirl.png" alt="Ctrl-IRL" width="240" />
+</div>
+
 Custom [Armbian](https://www.armbian.com) image builder for the **Orange Pi 5 Plus** (Rockchip RK3588, aarch64), producing a headless Debian "Resolute" system purpose-built for **CtrlIRL** — a live-streaming stack (SRT, GStreamer/Rockchip MPP hardware encode, USB capture, 4G modem uplink).
+
+[![Build & Release](https://img.shields.io/github/actions/workflow/status/majklovec/ctrlirl-armbian/release.yml?style=flat-square&label=release)](https://github.com/majklovec/ctrlirl-armbian/actions)
+[![Version](https://img.shields.io/github/v/tag/majklovec/ctrlirl-armbian?style=flat-square&label=version)](https://github.com/majklovec/ctrlirl-armbian/releases)
+![Armbian Version](https://img.shields.io/badge/Armbian-26.11.0-orange?style=flat-square)
+<br clear="all"/>
 
 Two image variants are built from this repo:
 
@@ -68,35 +79,8 @@ Run **Actions → Build Armbian images → Run workflow**, or push changes to `b
 
 The workflow defaults to GitHub's `ubuntu-24.04-arm` runner. If disk space runs out, set the repository Actions variable `ARMBIAN_RUNNER` to the label of a larger ARM64 Linux runner.
 
-## Releasing
-
-On pushes to `main`, the **Release** job runs after both builds succeed. [semantic-release](https://semantic-release.gitbook.io/) reads conventional commits, bumps the version, tags the repo, creates a GitHub release with notes, and uploads both images as versioned assets:
-
-```
-v1.2.3-Armbian_26.11_orangepi5-plus_resolute_...img.xz
-v1.2.3-Armbian_26.11_orangepi5-plus-emmc_resolute_...img.xz
-```
-
-| Commit prefix                 | Version bump |
-| ----------------------------- | ------------ |
-| `feat:`                       | minor        |
-| `fix:`                        | patch        |
-| `feat!:` / `BREAKING CHANGE:` | major        |
-| `chore:` etc.                 | none         |
-
-`workflow_dispatch` runs builds only — no release is created.
-
 ## Flashing
 
-```bash
-# SD card image
-sudo dd if=armbian_..._orangepi5-plus_....img.xz of=/dev/sdX bs=4M status=progress && sync
-
-# eMMC image: flash to the SD card, boot the board, wait for the
-# auto-install to finish (see /var/log/ctrlirl-emmc-install.log),
-# then remove the SD card and reboot.
-```
-
-Or use Etcher (https://www.balena.io/etcher/) to flash the images to SD cards.
+Or use Etcher (https://www.balena.io/etcher/) to flash the images to SD cards. Or Armbian Imager (https://imager.armbian.com/) to flash and configure the images - choose Custom image (left bottom corner).
 
 First login: `root` / `1234` (default Armbian credentials — change immediately). The image is reachable on the network as `ctrlirl.local` or via the MOTD status block on serial/TTL.

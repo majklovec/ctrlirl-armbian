@@ -1,0 +1,798 @@
+#!/bin/bash
+#
+# Copyright (c) Authors: https://www.armbian.com/authors
+#
+# This file is licensed under the terms of the GNU General Public
+# License version 2. This program is licensed "as is" without any
+# warranty of any kind, whether express or implied.
+
+[[ -f /etc/lsb-release ]] && . /etc/lsb-release
+[[ -f /etc/os-release ]] && . /etc/os-release
+[[ -z "$DISTRIB_CODENAME" ]] && DISTRIB_CODENAME="${VERSION_CODENAME}"
+[[ -n "$DISTRIB_CODENAME" && -f /etc/armbian-distribution-status ]] && \
+	DISTRIBUTION_STATUS=$(grep "^$DISTRIB_CODENAME" /etc/armbian-distribution-status | cut -d"=" -f2 | cut -d";" -f1)
+
+. /etc/armbian-release
+. /usr/lib/armbian/armbian-common
+
+FIRSTLOGIN_SUCCESS=0
+_firstlogin_cleanup() {
+	if [ "$FIRSTLOGIN_SUCCESS" = "1" ]; then
+		rm -f /root/.not_logged_in_yet
+		sync -f /root 2>/dev/null || sync
+	fi
+}
+trap _firstlogin_cleanup EXIT
+trap '_firstlogin_cleanup; exit' HUP INT TERM
+
+check_abort() {
+	echo -e "\nDisabling user account creation procedure\n"
+	FIRSTLOGIN_SUCCESS=1
+	if [[ ${USER_SHELL} == zsh ]]; then
+		printf "\nYou selected \e[0;91mZSH\x1B[0m as your default shell. If you want to use it right away, please logout and login! \n\n"
+	fi
+	trap - INT
+	exit 0
+}
+
+mask2cidr() {
+	nbits=0
+	IFS=.
+	for dec in $1 ; do
+		case $dec in
+			255) let nbits+=8;;
+			254) let nbits+=7;;
+			252) let nbits+=6;;
+			248) let nbits+=5;;
+			240) let nbits+=4;;
+			224) let nbits+=3;;
+			192) let nbits+=2;;
+			128) let nbits+=1;;
+			0);;
+			*) echo "Error: $dec is not recognised"; exit 1
+		esac
+	done
+	echo "$nbits"
+}
+
+createYAML() {
+	local YAML="network:\n"
+	YAML+="  $DEVTYPE:\n"
+	YAML+="    $DEVICE_NAME:\n"
+	if [[ "${PRESET_NET_USE_STATIC}" == 1 ]]; then
+		YAML+="      addresses:\n"
+		YAML+="        - $PRESET_NET_STATIC_IP/$PRESET_NET_STATIC_MASK\n"
+		if [[ -n "${PRESET_NET_STATIC_GATEWAY}" ]]; then   YAML+="      routes:\n"; fi
+		if [[ -n "${PRESET_NET_STATIC_GATEWAY}" ]]; then   YAML+="        - to: default\n"; fi
+		if [[ -n "${PRESET_NET_STATIC_GATEWAY}" ]]; then   YAML+="          via: ${PRESET_NET_STATIC_GATEWAY}\n"; fi
+		if [[ -n "${PRESET_NET_STATIC_DNS}" ]]; then       YAML+="      nameservers:\n"; fi
+		if [[ -n "${PRESET_NET_STATIC_DNS}" ]]; then       YAML+="        addresses: [$PRESET_NET_STATIC_DNS]\n"; fi
+	else
+		YAML+="      dhcp4: yes\n"
+		YAML+="      dhcp6: yes\n"
+	fi
+	printf "%s" "$YAML"
+}
+
+do_firstrun_automated_network_configuration()
+{
+	local fp_config='/root/.not_logged_in_yet'
+
+	if [[ -f $fp_config ]]; then
+		sed -i $'s/\r$//' "$fp_config"
+		bash -n "$fp_config" || return
+		source "$fp_config"
+
+		PRESET_NET_STATIC_DNS=$(tr -s ', ' ',' <<< "${PRESET_NET_STATIC_DNS}" | sed 's/^,//; s/,$//')
+		PRESET_NET_STATIC_MASK=$(mask2cidr $PRESET_NET_STATIC_MASK)
+
+		if [[ $PRESET_NET_CHANGE_DEFAULTS == 1 ]]; then
+			local eth_index
+			eth_index="$(ip link | awk -F: '$0 !~ "lo|vir|wl|^[^0-9]"{print $2;getline}' | sed 's/^[ \t]*//' | grep "^e" | head -1)"
+
+			local CONFIG_NAME="-dhcp"
+			if [[ $PRESET_NET_USE_STATIC == 1 ]]; then
+				CONFIG_NAME="-static"
+			fi
+
+			if [[ -n $eth_index ]]; then
+				rm -f /etc/netplan/10-dhcp-all-interfaces.yaml
+				DEVICE_NAME=${eth_index}
+				DEVTYPE=ethernets
+				local _f="/etc/netplan/30-${DEVTYPE}${CONFIG_NAME}.yaml"
+				if echo -e "$(createYAML)" > "${_f}.tmp"; then
+					atomic_write "${_f}.tmp" "${_f}" 600 || return 1
+				else
+					rm -f "${_f}.tmp"
+					return 1
+				fi
+				netplan apply > /dev/null 2>&1
+			fi
+		fi
+	fi
+}
+
+get_local_ip_addr() {
+	local ip_wait_seconds_counter=6
+	local local_device_ip=""
+	local retry_message=""
+
+	while [[ -z "$local_device_ip" ]] && [ ${ip_wait_seconds_counter} -ge 0 ]; do
+		local_device_ip=$(ip -4 addr show scope global | grep inet | awk '{print $2}' | cut -d/ -f1 | awk '{$1=$1}1' FS='\n' OFS=',' RS=)
+
+		if [[ -z "$local_device_ip" ]] && [[ $ip_wait_seconds_counter -gt 0 ]]; then
+			retry_message="\e[1m\e[97mWaiting for local connection!\x1B[0m Retrying... (${ip_wait_seconds_counter})"
+		elif [[ -n "$local_device_ip" ]]; then
+			retry_message=""
+		else
+			retry_message="\e[1m\e[31mNetwork connection timeout!\x1B[0m"
+		fi
+
+		echo -e "\e[1A\e[KIP address: \x1B[92m${local_device_ip}\x1B[0m ${retry_message}"
+
+		if [[ -z "$local_device_ip" ]]; then
+			sleep 1
+		fi
+
+		ip_wait_seconds_counter=$((ip_wait_seconds_counter - 1))
+	done
+}
+
+read_password() {
+	unset password
+	unset charcount
+	prompt="$1 password: "
+
+	stty -echo
+	charcount=0
+	while IFS= read -p "$prompt" -r -s -n 1 char; do
+		if [[ $char == $'\0' ]]; then
+			break
+		fi
+		if [[ $char == $'\177' ]]; then
+			if [ $charcount -gt 0 ]; then
+				charcount=$((charcount - 1))
+				prompt=$'\b \b'
+				password="${password%?}"
+			else
+				prompt=''
+			fi
+		else
+			charcount=$((charcount + 1))
+			prompt='*'
+			password+="$char"
+		fi
+	done
+	stty echo
+}
+
+set_shell() {
+	readarray -t optionsAudits <<< "$(grep "zsh\|/bash" /etc/shells | sed 's/\/bin\///g' | sed 's/\/usr//g' | uniq)"
+	USER_SHELL="bash"
+
+	if [[ "${#optionsAudits[@]}" -gt 1 ]]; then
+		while :; do
+			while [[ ! "${reply}" =~ ^(1|2)$ ]]; do
+				i=1
+				echo -e "\nChoose default system command shell:\n"
+				for o in "${optionsAudits[@]}"; do
+					echo "$i) $o"
+					((i++)) || true
+				done
+				if [[ -z $PRESET_USER_SHELL && $preset_unattended != 1 ]]; then
+					read -r reply
+				else
+					reply=1
+					for index in "${!optionsAudits[@]}"; do
+						if [[ "${optionsAudits[$index]}" == "$PRESET_USER_SHELL" ]]; then
+							reply=$(($index + 1))
+							break
+						fi
+					done
+				fi
+			done
+			case $reply in
+				"1" | "${optionsAudits[0]}") USER_SHELL="${optionsAudits[0]}"; break ;;
+				"2" | "${optionsAudits[1]}") USER_SHELL="${optionsAudits[1]}"; break ;;
+				*) USER_SHELL="${optionsAudits[0]}"; break ;;
+			esac
+		done
+		echo -e "\nShell: \x1B[92m${USER_SHELL^^}\x1B[0m"
+	fi
+
+	SHELL_PATH=$(grep "/$USER_SHELL$" /etc/shells | tail -1)
+	chsh -s "$(grep -iF "/$USER_SHELL" /etc/shells | tail -1)"
+
+	local _f="/etc/default/useradd"
+	if sed "s|^SHELL=.*|SHELL=${SHELL_PATH}|" "${_f}" > "${_f}.tmp"; then
+		atomic_write "${_f}.tmp" "${_f}" || return 1
+	else
+		rm -f "${_f}.tmp"
+		return 1
+	fi
+	if [[ -f /etc/adduser.conf ]]; then
+		_f="/etc/adduser.conf"
+		if sed "s|^DSHELL=.*|DSHELL=${SHELL_PATH}|" "${_f}" > "${_f}.tmp"; then
+			atomic_write "${_f}.tmp" "${_f}" || return 1
+		else
+			rm -f "${_f}.tmp"
+			return 1
+		fi
+	fi
+}
+
+find_locales() {
+	local list
+	list=$(grep territory /usr/share/i18n/locales/* | grep _"$1" | cut -d ":" -f 1 | cut -d "/" -f 6 |
+		xargs -I{} grep {} /usr/share/i18n/SUPPORTED)
+	{ grep "UTF-8$" <<< "${list}" || echo "${list}"; } | cut -d " " -f 1
+}
+
+geolocate() {
+	local round url filter json rc tz cc dns_failed
+	local -a opts
+	echo -e "\nDetecting location ..." >&2
+	for round in 1 2 3; do
+		dns_failed=0
+		timeout 4 getent hosts ipinfo.io > /dev/null 2>&1 || dns_failed=1
+		while IFS=' ' read -r url filter; do
+			[[ ${dns_failed} == 1 && ! "${url}" =~ ^https?://[0-9.]+/ ]] && continue
+			opts=(--connect-timeout 3 --max-time 6 -s)
+			[[ "${filter}" == trace ]] && opts+=(-k)
+			json=$(curl "${opts[@]}" "${url}")
+			rc=$?
+			if [[ "${filter}" == trace ]]; then
+				cc=$(sed -n 's/^loc=//p' <<< "${json}")
+				tz=$(awk -F'\t' -v cc="${cc}" '$1 == cc {print $3}' /usr/share/zoneinfo/zone.tab 2> /dev/null)
+				[[ $(wc -l <<< "${tz}") == 1 ]] || tz=""
+			else
+				IFS='|' read -r tz cc < <(jq -r "${filter}" <<< "${json}" 2> /dev/null)
+			fi
+			[[ -n "${tz}" && -f "/usr/share/zoneinfo/${tz}" ]] || tz=""
+			[[ "${cc}" =~ ^[A-Z]{2}$ ]] || cc=""
+			if [[ -n "${tz}" || ( -n "${cc}" && "${filter}" == trace ) ]]; then
+				echo "${tz}|${cc}"
+				return 0
+			fi
+			logger -t armbian-firstlogin "geolocation: ${url} failed, try ${round}, curl exit ${rc}, reply: ${json:0:80}"
+		done <<- EOT
+			https://ipwhois.app/json/${PUBLIC_IP} "\(.timezone // "")|\(.country_code // "")"
+			https://ipinfo.io/json "\(.timezone // "")|\(.country // "")"
+			https://ipwho.is/ "\(.timezone.id // "")|\(.country_code // "")"
+			https://get.geojs.io/v1/ip/geo.json "\(.timezone // "")|\(.country_code // "")"
+			https://ipapi.co/json/ "\(.timezone // "")|\(.country_code // "")"
+			http://ip-api.com/json/ "\(.timezone // "")|\(.countryCode // "")"
+			https://1.1.1.1/cdn-cgi/trace trace
+		EOT
+		ip route get 1.1.1.1 > /dev/null 2>&1 || break
+		[[ ${round} -lt 3 ]] && sleep 5
+	done
+	return 1
+}
+
+set_timezone_and_locales() {
+	PUBLIC_IP=$(curl --max-time 5 -s https://ipinfo.io/ip)
+
+	if [ -z "$PUBLIC_IP" ]; then
+		echo -e "Internet connection was \x1B[91mnot detected\x1B[0m.\n"
+	fi
+
+	IFS='|' read -r TZDATA CCODE < <(geolocate)
+	GEO_FAILED=0
+	[[ -z "${TZDATA}${CCODE}" ]] && GEO_FAILED=1
+
+	unset response
+	while [[ ! "${response}" =~ ^(Y|y|N|n)$ ]]; do
+		if [ -z "${SET_LANG_BASED_ON_LOCATION}" ] && [ -n "${TZDATA}${CCODE}" ] && [[ $preset_unattended != 1 ]]; then
+			if [[ -n "${TZDATA}" ]]; then
+				echo -e "Detected timezone: \x1B[92m$TZDATA\x1B[0m"
+			else
+				echo -e "Detected country: \x1B[92m$CCODE\x1B[0m"
+			fi
+			echo ""
+			read -r -p "Set user language based on your location? [Y/n] " response
+			response=${response:-Y}
+		else
+			response=${SET_LANG_BASED_ON_LOCATION:-Y}
+			break
+		fi
+	done
+	if [[ "${response}" =~ ^(N|n)$ ]]; then
+		unset CCODE TZDATA
+	fi
+
+	LOCALES=$(find_locales "${CCODE}")
+	if [[ -z "${LOCALES}" ]]; then
+		CCODE=""
+		LOCALES=$(find_locales "")
+	fi
+	readarray -t options <<< "${LOCALES}"
+
+	if [ -z $PRESET_LOCALE ];then
+		if [[ "${#options[@]}" -gt 1 && $preset_unattended == 1 ]]; then
+			if [[ -n "${CCODE}" ]]; then
+				LOCALES=${options[0]}
+			else
+				LOCALES=$(sed -n 's/^LANG=//p' /etc/default/locale | tr -d '"')
+				LOCALES=${LOCALES:-C.UTF-8}
+			fi
+		elif [[ "${#options[@]}" -gt 1 ]]; then
+			options+=("Skip generating locales")
+			if [[ -n "${CCODE}" ]]; then
+				echo -e "\nAt your location, more locales are possible:\n"
+			elif [[ ${GEO_FAILED} == 1 ]]; then
+				echo -e "\nLocation not detected. Choose a locale:\n"
+			else
+				echo -e "\nChoose a locale:\n"
+			fi
+			PS3='Please enter your choice:'
+			select opt in "${options[@]}"; do
+				if [[ " ${options[*]} " == *" ${opt} "* ]]; then
+					LOCALES=${opt}
+					break
+				fi
+			done
+		fi
+	else
+		LOCALES=$PRESET_LOCALE
+	fi
+
+	if [[ "${LOCALES}" != *Skip* ]]; then
+		if [ -z $PRESET_TIMEZONE ];then
+			if [[ -z ${TZDATA} && $preset_unattended != 1 ]]; then
+				TZDATA=$(tzselect | tail -1)
+			fi
+			echo ""
+		else
+			TZDATA=$PRESET_TIMEZONE
+		fi
+
+		if [[ -n ${TZDATA} ]]; then
+			timedatectl set-timezone "${TZDATA}"
+			dpkg-reconfigure --frontend=noninteractive tzdata > /dev/null 2>&1
+		fi
+
+		local _f
+		_f=$(readlink -f /etc/default/locale) && [[ -n "${_f}" ]] || return 1
+		if sed "s/=.*/=$(echo ${LOCALES} | cut -d" " -f1)/g" "${_f}" > "${_f}.tmp"; then
+			atomic_write "${_f}.tmp" "${_f}" || return 1
+		else
+			rm -f "${_f}.tmp"
+			return 1
+		fi
+
+		local _f="/etc/locale.gen"
+		if sed 's/# '"${LOCALES}"'/'"${LOCALES}"'/' "${_f}" > "${_f}.tmp"; then
+			atomic_write "${_f}.tmp" "${_f}" || return 1
+		else
+			rm -f "${_f}.tmp"
+			return 1
+		fi
+		echo -e "Generating locales: \x1B[92m${LOCALES}\x1B[0m"
+		locale-gen "${LOCALES}" > /dev/null 2>&1
+
+		local rcfile="/home/$RealUserName/.bashrc"
+		if [[ ! -e "$rcfile" ]]; then
+			touch -- "$rcfile"
+			chown -- "$RealUserName":"$RealUserName" "$rcfile"
+		fi
+		if ! grep -q "^export LC_ALL=$LOCALES" "$rcfile" 2>/dev/null; then
+			{
+				cat -- "$rcfile"
+				echo "export LC_ALL=$LOCALES"
+				echo "export LANG=$LOCALES"
+				echo "export LANGUAGE=$LOCALES"
+			} > "${rcfile}.tmp" && atomic_write "${rcfile}.tmp" "$rcfile" "" "$RealUserName:$RealUserName" || return 1
+		fi
+	fi
+}
+
+add_user() {
+	read -r -t 0 _
+	REPEATS=3
+
+	local existing_user
+	existing_user=$(awk -F: '$3 >= 1000 && $1 != "nobody" {print $1; exit}' /etc/passwd)
+	if [ -n "${existing_user}" ]; then
+		RealUserName="${existing_user}"
+		username="${existing_user}"
+		echo -e "Detected existing user \e[0;92m$RealUserName\x1B[0m from previous setup, reusing."
+	else
+	while [ -f "/root/.not_logged_in_yet" ]; do
+		[[ -z "${PRESET_USER_NAME}" ]] && echo -e "\nPlease provide a username (eg. your first name): \c"
+		if [ -z "$PRESET_USER_NAME" ];then
+			read -r -e username
+		else
+			username="$PRESET_USER_NAME"
+		fi
+		if ! grep '^[a-zA-Z][a-zA-Z0-9_-]*$' <<< "$username" > /dev/null; then
+			echo -e "\n\x1B[91mError\x1B[0m: illegal characters in username"
+			return
+		fi
+
+		RealUserName="$(echo "$username" | tr '[:upper:]' '[:lower:]' | tr -d -c '[:alnum:]_-')"
+		[ -z "$RealUserName" ] && return
+		if ! id "$RealUserName" > /dev/null 2>&1; then
+			break
+		elif [ ! -d "/home/$RealUserName" ]; then
+			break
+		else
+			echo -e "Username \e[0;31m$RealUserName\x1B[0m already exists on the system."
+		fi
+	done
+	fi
+
+	while [ -f "/root/.not_logged_in_yet" ]; do
+		if [ -z "$PRESET_USER_PASSWORD" ];then
+			read_password "Create user ($username)"
+			echo ""
+		else
+			password="$PRESET_USER_PASSWORD"
+		fi
+		first_input="$password"
+		if [ -z "$PRESET_USER_PASSWORD" ];then
+			read_password "Repeat user ($username)"
+			echo ""
+		else
+			password="$PRESET_USER_PASSWORD"
+		fi
+		second_input="$password"
+		if [[ "$first_input" == "$second_input" ]]; then
+			if command -v cracklib-check > /dev/null 2>&1; then
+				result="$(cracklib-check <<< "$password")"
+				okay="$(awk -F': ' '{ print $2}' <<< "$result")"
+				if [[ "$okay" != "OK" ]]; then
+					echo -e "\n\e[0;31mWarning:\x1B[0m Weak password, $okay \b!"
+				fi
+			fi
+			if [[ -z "$PRESET_DEFAULT_REALNAME" && $preset_unattended != 1 ]]; then
+				echo -e ""
+				read -r -e -p "Please provide your real name: " -i "${RealUserName^}" RealName
+			else
+				RealName="${PRESET_DEFAULT_REALNAME:-${RealUserName^}}"
+			fi
+
+			if ! id "$RealUserName" > /dev/null 2>&1; then
+				useradd --create-home --home-dir /home/"$RealUserName" --shell "$SHELL_PATH" \
+					--comment "$RealName" --user-group "$RealUserName" || return 1
+			elif [ ! -d "/home/$RealUserName" ]; then
+				mkdir -p /home/"$RealUserName" || return 1
+				cp -r /etc/skel/. /home/"$RealUserName"/ 2>/dev/null || return 1
+				chown -R "$RealUserName:$RealUserName" /home/"$RealUserName" || return 1
+				echo -e "Repaired missing home directory for \e[0;92m$RealUserName\x1B[0m."
+			fi
+
+			if [[ -n "${PRESET_USER_KEY}" ]]; then
+				local _f="/home/$RealUserName/.ssh/authorized_keys"
+				mkdir -p /home/"$RealUserName"/.ssh/ || return 1
+				chown "$RealUserName:$RealUserName" /home/"$RealUserName"/.ssh/ || return 1
+				chmod 700 /home/"$RealUserName"/.ssh/ || return 1
+				if curl --retry 5 --connect-timeout 3 "${PRESET_USER_KEY}" > "${_f}.tmp" 2> /dev/null; then
+					atomic_write "${_f}.tmp" "${_f}" 600 "$RealUserName:$RealUserName" || return 1
+				else
+					rm -f "${_f}.tmp"
+					return 1
+				fi
+			fi
+
+			if [[ -n "$first_input" ]]; then
+				(
+					echo "$first_input"
+					echo "$second_input"
+				) | passwd "$RealUserName" > /dev/null 2>&1
+			else
+				passwd -d "$RealUserName" > /dev/null 2>&1
+			fi
+
+			# Add to sudo group (used by the NOPASSWD sudoers rule we install)
+			user_groups=$(sed -n 's/^[[:space:]]*EXTRA_GROUPS[[:space:]]*=[[:space:]]*//p' /etc/adduser.conf 2> /dev/null | tail -n 1 | tr -d "\"'")
+			for additionalgroup in ${user_groups:-audio video plugdev input dialout netdev bluetooth render users games i2c gpio spi} sudo disk tty systemd-journal ssh docker; do
+				usermod -aG "${additionalgroup}" "${RealUserName}" 2> /dev/null
+			done
+
+			RealName="$(awk -F":" "/^${RealUserName}:/ {print \$5}" < /etc/passwd | cut -d',' -f1)"
+			[ -z "$RealName" ] && RealName="$RealUserName"
+			echo -e "\nDear \e[0;92m${RealName}\x1B[0m, your account \e[0;92m${RealUserName}\x1B[0m has been created and is sudo enabled."
+			echo -e "Please use this account for your daily work from now on.\n"
+			break
+		elif [[ -n $password ]]; then
+			echo -e "Rejected - \e[0;31mpasswords do not match.\x1B[0m Try again [${REPEATS}]."
+			REPEATS=$((REPEATS - 1))
+		fi
+		[[ "$REPEATS" -eq 0 ]] && exit 0
+	done
+}
+
+#---- new helpers --------------------------------------------------------------
+
+generate_root_password() {
+	if command -v openssl > /dev/null 2>&1; then
+		openssl rand -hex 16
+	else
+		LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32
+	fi
+}
+
+set_root_password_auto() {
+	local rootpw
+	if [[ -n "${PRESET_ROOT_PASSWORD}" ]]; then
+		rootpw="${PRESET_ROOT_PASSWORD}"
+		echo "root:${rootpw}" | chpasswd || { echo "Failed to set preset root password" >&2; return 1; }
+		echo -e "\nRoot password set from preset."
+		return 0
+	fi
+
+	rootpw=$(generate_root_password)
+	[[ -n "${rootpw}" ]] || { echo "Failed to generate root password" >&2; return 1; }
+	if echo "root:${rootpw}" | chpasswd; then
+		echo -e "\n\e[1mGenerated root password:\x1B[0m \e[0;92m${rootpw}\x1B[0m"
+		printf '%s\n' "${rootpw}" > /root/.root-password
+		chmod 600 /root/.root-password
+		echo -e "(also saved to /root/.root-password, mode 600)"
+		return 0
+	fi
+	echo "Failed to set root password" >&2
+	return 1
+}
+
+disable_root_ssh_login() {
+	local _f="/etc/ssh/sshd_config"
+	[[ -f "${_f}" ]] || { echo "WARNING: ${_f} not found" >&2; return 1; }
+	if grep -qE '^[[:blank:]]*PermitRootLogin' "${_f}"; then
+		sed -i -E 's|^[[:blank:]]*PermitRootLogin.*|PermitRootLogin no|' "${_f}"
+	else
+		printf '\n# Disabled by Armbian firstlogin\nPermitRootLogin no\n' >> "${_f}"
+	fi
+}
+
+configure_passwordless_sudo() {
+	if ! command -v sudo > /dev/null 2>&1; then
+		echo "WARNING: sudo not installed, skipping NOPASSWD configuration" >&2
+		return 0
+	fi
+	if [[ ! -d /etc/sudoers.d ]]; then
+		echo "WARNING: /etc/sudoers.d missing, skipping NOPASSWD configuration" >&2
+		return 0
+	fi
+	local _f="/etc/sudoers.d/90-armbian-nopasswd"
+	echo "%sudo ALL=(ALL:ALL) NOPASSWD: ALL" > "${_f}.tmp"
+	if command -v visudo > /dev/null 2>&1 && ! visudo -c -f "${_f}.tmp" > /dev/null 2>&1; then
+		rm -f "${_f}.tmp"
+		echo "WARNING: sudoers validation failed, skipping NOPASSWD configuration" >&2
+		return 0
+	fi
+	atomic_write "${_f}.tmp" "${_f}" 440 || { rm -f "${_f}.tmp"; return 1; }
+	echo -e "Sudo: \x1B[92mpasswordless for sudo group\x1B[0m"
+}
+
+#-------------------------------------------------------------------------------
+
+set_keyboard() {
+	[[ -n "${PRESET_KEYBOARD_LAYOUT}" ]] || return 0
+	local _f="/etc/default/keyboard"
+	{
+		[[ -f "${_f}" ]] && grep -v -E '^(XKBLAYOUT|XKBVARIANT)=' "${_f}"
+		[[ -f "${_f}" ]] || printf 'XKBMODEL="pc105"\nXKBOPTIONS=""\nBACKSPACE="guess"\n'
+		echo "XKBLAYOUT=\"${PRESET_KEYBOARD_LAYOUT}\""
+		echo "XKBVARIANT=\"${PRESET_KEYBOARD_VARIANT}\""
+	} > "${_f}.tmp" && atomic_write "${_f}.tmp" "${_f}" 644 || return 1
+	echo -e "Keyboard: \x1B[92m${PRESET_KEYBOARD_LAYOUT}${PRESET_KEYBOARD_VARIANT:+ (${PRESET_KEYBOARD_VARIANT})}\x1B[0m"
+	if command -v setupcon > /dev/null; then
+		setupcon --save -k --force < /dev/null > /dev/null 2>&1 ||
+			echo "Warning: setupcon failed. The console keymap applies after the next boot."
+	fi
+	return 0
+}
+
+ask_keyboard() {
+	[[ -z "${PRESET_KEYBOARD_LAYOUT}" && "${preset_unattended}" != 1 ]] || return 0
+	[[ "$(tty)" =~ ^/dev/tty[0-9]+$ ]] || return 0
+	command -v setupcon > /dev/null || return 0
+	local rules=/usr/share/X11/xkb/rules/base.lst current layout variant
+	[[ -r "${rules}" ]] || return 0
+	current=$(. /etc/default/keyboard 2> /dev/null; echo "${XKBLAYOUT:-us}")
+	while :; do
+		read -r -p "Keyboard layout and variant, ? for a list [${current}]: " layout variant
+		[[ -n "${layout}" ]] || return 0
+		if [[ "${layout}" == "?" ]]; then
+			awk '/^! layout/{f=1; next} /^!/{f=0} f && NF {print $1}' "${rules}" | column | more
+			continue
+		fi
+		awk -v l="${layout}" -v v="${variant}" '
+			/^! layout/{s="l"; next} /^! variant/{s="v"; next} /^!/{s=""}
+			s=="l" && $1==l {lok=1}
+			s=="v" && $1==v && $2==l":" {vok=1}
+			END {exit !(lok && (v=="" || vok))}' "${rules}" && break
+		echo "Unknown layout or variant: ${layout} ${variant}"
+	done
+	PRESET_KEYBOARD_LAYOUT="${layout}"
+	PRESET_KEYBOARD_VARIANT="${variant}"
+}
+
+#-------------------------------------------------------------------------------
+
+if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
+
+	. /root/.not_logged_in_yet
+
+	armbian_firstlogin_prepare_preset
+	if [[ -s /run/armbian-firstlogin-preset.conf ]]; then
+		. /run/armbian-firstlogin-preset.conf
+	fi
+	if ! armbian_firstlogin_preset_unattended && [[ -z "${SSH_CONNECTION}" ]]; then
+		echo -e "\nPress Enter to start the first login setup on this console."
+		until read -r -t 1 _; do
+			(($? > 128)) || exit 0
+			[[ -f /root/.not_logged_in_yet ]] || { kill -HUP "$PPID"; exit 0; }
+		done
+	fi
+
+	exec 9<> /run/armbian-firstlogin.lock || exit 1
+	if ! flock -n 9; then
+		holder=$(< /run/armbian-firstlogin.lock)
+		echo -e "\nFirst login setup is already running on ${holder:-another console}.\n"
+		exit 0
+	fi
+	tty > /run/armbian-firstlogin.lock
+	firstlogin_tty=$(< /run/armbian-firstlogin.lock)
+	if [[ ! -f /root/.not_logged_in_yet ]]; then
+		[[ -z "${SSH_CONNECTION}" ]] && kill -HUP "$PPID"
+		exit 0
+	fi
+
+	. /root/.not_logged_in_yet
+
+	if [[ -n "${PRESET_CONFIGURATION}" ]]; then
+		_f="/root/.not_logged_in_yet"
+		if curl --fail --location --retry 5 --connect-timeout 3 --max-time 60 "${PRESET_CONFIGURATION}" > "${_f}.tmp" 2> /dev/null && bash -n "${_f}.tmp"; then
+			atomic_write "${_f}.tmp" "${_f}" 600 || exit 1
+		else
+			rm -f "${_f}.tmp"
+			exit 1
+		fi
+		. "${_f}"
+	fi
+
+	preset_unattended=0
+	[[ -n "${PRESET_USER_NAME}" ]] && preset_unattended=1
+
+	do_firstrun_automated_network_configuration || exit 1
+
+	# disable autologin
+	rm -f /etc/systemd/system/getty@.service.d/override.conf
+	rm -f /etc/systemd/system/getty@tty1.service.d/override.conf
+	rm -f /etc/systemd/system/serial-getty@.service.d/override.conf
+	rm -f /etc/systemd/system/serial-getty@ttyGS0.service.d/override.conf
+	systemctl daemon-reload
+
+	systemctl list-units 'serial-getty@ttyGS*.service' --state=running --no-legend --plain 2>/dev/null |
+		while read -r unit _; do
+			[[ $unit == "serial-getty@${firstlogin_tty#/dev/}.service" ]] && continue || true
+			systemctl try-restart "$unit"
+		done
+
+	echo -e "\nWaiting for system to finish booting ..."
+	systemctl is-system-running --wait > /dev/null
+
+	if systemctl is-enabled --quiet NetworkManager && ! systemctl is-enabled --quiet NetworkManager-wait-online; then
+		systemctl enable NetworkManager-wait-online
+		echo "Waiting for network startup to complete..."
+		systemctl start NetworkManager-wait-online
+	fi
+	if systemctl is-enabled --quiet systemd-networkd && ! systemctl is-enabled --quiet systemd-networkd-wait-online; then
+		systemctl enable systemd-networkd-wait-online
+		echo "Waiting for network startup to complete..."
+		systemctl start systemd-networkd-wait-online
+	fi
+
+	clear
+
+	[[ -n "${VENDORPRETTYNAME}" ]] && VENDOR="$VENDORPRETTYNAME"
+	echo -e "Welcome to \e[1m\e[97m${VENDOR}\x1B[0m! \n"
+	echo -e "Documentation: \e[1m\e[92m${VENDORDOCS}\x1B[0m | Community support: \e[1m\e[92m${VENDORSUPPORT}\x1B[0m\n"
+	echo ""
+	get_local_ip_addr
+
+	if systemctl is-active --quiet armbian-web-config.service; then
+		WEB_SSID="$(cat /etc/hostname)-armbiansetup"
+		echo -e "\n\e[1m\e[96mWeb Configuration Available!\x1B[0m"
+		echo -e "Connect to Wi-Fi SSID: \e[1m\e[92m${WEB_SSID}\x1B[0m"
+		echo -e "Then open \e[1mhttp://10.42.0.1\x1B[0m in your browser"
+		echo -e "Or continue with CLI setup below...\n"
+	fi
+
+	# Set the keymap before we prompt for a user password on the console.
+	keyboard_done=0
+	if [[ -z "$PRESET_USER_PASSWORD" ]]; then
+		ask_keyboard
+		set_keyboard || exit 1
+		keyboard_done=1
+	fi
+
+	# Root password is always set automatically (preset if provided, otherwise
+	# a freshly generated strong password). It is never asked interactively.
+	set_root_password_auto || exit 1
+	disable_root_ssh_login || exit 1
+	configure_passwordless_sudo || exit 1
+
+	# support status
+	if [ "$IMAGE_TYPE" != "nightly" ]; then
+		if [[ "$BRANCH" == "edge" ]]; then
+			echo -e "\nSupport status: \e[0;31mcommunity support\x1B[0m (edge kernel branch)"
+		elif [[ "$DISTRIBUTION_STATUS" != "supported" ]]; then
+			echo -e "\nSupport status: \e[0;31mcommunity support\x1B[0m (unsupported userspace)"
+		elif [[ "$BOARD_TYPE" != "conf" ]]; then
+			echo -e "\nSupport status: \e[0;31mcommunity support\x1B[0m (looking for a dedicated maintainer)"
+		fi
+	else
+		echo -e "\e[0;31m\nDeveloper Preview Build\x1B[0m\n"
+		echo -e "This Armbian image was generated automatically for development and testing purpose."
+		echo -e "It may include unfinished features or unstable components.\n"
+		echo -e "If you are not here to report issues or just test it, \e[0;31mplease do not use this image in production.\x1B[0m"
+		echo -e "Expect things to change — or even break — as improvements are made."
+	fi
+
+	trap '' 2
+	set_shell || exit 1
+	trap - INT
+
+	trap check_abort INT
+	if [ -f "/root/.not_logged_in_yet" ]; then
+		[[ -z "${PRESET_USER_NAME}" ]] && echo -e "\nCreating a new user account. Press <Ctrl-C> to abort"
+		add_user
+		if [[ $? -ne 0 || -z "${RealUserName:-}" ]]; then
+			echo -e "\nUser creation failed. Retrying on next login."
+			exit 1
+		fi
+	fi
+	trap - INT
+
+	trap '' 2
+	set_timezone_and_locales || exit 1
+	[[ "${keyboard_done}" == 1 ]] || set_keyboard || exit 1
+	trap - INT
+
+	if [[ ${USER_SHELL} == zsh ]]; then
+		printf "\nYou selected \e[0;91mZSH\x1B[0m as your default shell. If you want to use it right away, please logout and login! \n\n"
+	fi
+
+	# Heal host keys torn by power loss.
+	for _k in /etc/ssh/ssh_host_*_key; do
+		[[ -e "$_k" && ! -s "$_k" ]] || continue
+		if rm -f "$_k" "$_k.pub"; then
+			EMPTY_KEYS=1
+		else
+			echo "WARNING: failed to remove empty host key ${_k}" >&2
+		fi
+	done
+	if [[ -n "${EMPTY_KEYS:-}" ]]; then
+		echo -e "\nRegenerating SSH host keys lost to power failure..."
+	fi
+	ssh-keygen -A > /dev/null 2>&1 && sync
+
+	_f="/etc/ssh/sshd_config"
+	if sed -E '/^[[:blank:]]*#[[:blank:]]*AcceptEnv[[:blank:]]+LANG/ s/^[[:blank:]]*#[[:blank:]]*//' "${_f}" > "${_f}.tmp"; then
+		atomic_write "${_f}.tmp" "${_f}" || exit 1
+	else
+		rm -f "${_f}.tmp"
+		exit 1
+	fi
+	# Restart ssh.service; on failure preserve /root/.not_logged_in_yet so
+	# firstlogin reruns for recovery. Applies the PermitRootLogin no change.
+	systemctl restart ssh.service || exit 1
+	FIRSTLOGIN_SUCCESS=1
+
+	# No display manager: just show the motd.
+	clear
+	run-parts --lsbsysinit /etc/cron.daily
+	run-parts --lsbsysinit /etc/update-motd.d
+
+	if [[ -f /var/run/resize2fs-reboot ]]; then
+		printf "\n\n\e[0;91mWarning: a reboot is needed to finish resizing the filesystem \x1B[0m \n"
+		printf "\e[0;91mPlease reboot the system now \x1B[0m \n\n"
+	fi
+fi
+
+if [[ -f /root/provisioning.sh ]]; then
+	. /root/provisioning.sh
+fi

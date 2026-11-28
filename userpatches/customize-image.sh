@@ -24,12 +24,18 @@ BUILD_DIR="${HOME}/rk-gst-build"
 # ============================================================
 # 1. APT setup + single consolidated package install
 # ============================================================
-# Add the ctrlirl-coder apt repository (keyring + source list).
 mkdir -p /etc/apt/keyrings
+# Add the ctrlirl-coder apt repository (keyring + source list).
 curl -fsSL https://majklovec.github.io/ctrlirl-coder/deb/ctrlirl.asc \
 	-o /etc/apt/keyrings/ctrlirl.asc
 echo "deb [signed-by=/etc/apt/keyrings/ctrlirl.asc] https://majklovec.github.io/ctrlirl-coder/deb ctrlirl main" \
 	>/etc/apt/sources.list.d/ctrlirl-coder.list
+
+# Add the ctrlirl apt repository (keyring + source list).
+curl -fsSL https://majklovec.github.io/ctrlirl/deb/ctrlirl.asc \
+	-o /etc/apt/keyrings/ctrlirl.asc
+echo "deb [signed-by=/etc/apt/keyrings/ctrlirl.asc] https://majklovec.github.io/ctrlirl/deb ctrlirl main" \
+	>/etc/apt/sources.list.d/ctrlirl.list
 
 apt-get update
 apt-get install -y --no-install-recommends \
@@ -44,7 +50,7 @@ apt-get install -y --no-install-recommends \
 	gstreamer1.0-gl gstreamer1.0-tools \
 	libdrm-dev libx11-dev libwayland-dev libegl-dev libgles-dev \
 	avahi-daemon avahi-utils libnss-mdns \
-	ctrlirl-coder
+	ctrlirl-coder ctrlirl
 
 # ============================================================
 # 2. Sanity checks (warn-only — never block the automated build)
@@ -64,6 +70,13 @@ fi
 # ============================================================
 mkdir -p "${BUILD_DIR}"
 cd "${BUILD_DIR}"
+
+# Components are installed straight into /usr, so each one's source clone
+# + build tree is removed as soon as it is installed (frees space in the
+# chroot while building and keeps the final image lean).
+cleanup_component() {
+	rm -rf "${BUILD_DIR}/$1"
+}
 
 build_mpp() {
 	echo "=== Building Rockchip MPP (rockchip-linux/mpp, develop branch) ==="
@@ -90,6 +103,7 @@ build_mpp() {
 		exit 1
 	fi
 	echo "MPP headers verified: mpp_frame_get_fmt_layout + MPP_FMT_AFBC16X16 present."
+	cleanup_component mpp-rockchip
 }
 
 build_librga() {
@@ -100,6 +114,7 @@ build_librga() {
 		--prefix=/usr --libdir=lib/aarch64-linux-gnu --buildtype=release
 	ninja -C librga-rockchip/build
 	ninja -C librga-rockchip/build install
+	cleanup_component librga-rockchip
 }
 
 build_gst_rockchip() {
@@ -112,6 +127,7 @@ build_gst_rockchip() {
 		-Drockchipmpp=enabled -Drga=enabled
 	ninja -C gstreamer-rockchip/build
 	ninja -C gstreamer-rockchip/build install
+	cleanup_component gstreamer-rockchip
 }
 
 build_libv4l_rkmpp() {
@@ -127,6 +143,7 @@ build_libv4l_rkmpp() {
 		--prefix=/usr --libdir=lib/aarch64-linux-gnu --buildtype=release
 	ninja -C libv4l-rkmpp/build
 	ninja -C libv4l-rkmpp/build install
+	cleanup_component libv4l-rkmpp
 }
 
 build_mpp
@@ -135,7 +152,13 @@ build_gst_rockchip
 build_libv4l_rkmpp
 
 ldconfig
+
+# Everything from ${BUILD_DIR} is now installed in /usr — remove the
+# leftover build directory, the GStreamer plugin cache and the apt cache.
+rm -rf "${BUILD_DIR}"
 rm -rf "${HOME}/.cache/gstreamer-1.0"
+apt-get clean
+cd "${HOME}"
 
 # ============================================================
 # 4. Hostname
@@ -166,22 +189,6 @@ DNS=8.8.8.8 8.8.4.4
 FallbackDNS=1.1.1.1
 EOF
 systemctl enable systemd-resolved 2>/dev/null || true
-
-# ============================================================
-# 7. Bun
-# ============================================================
-echo "Installing Bun..."
-curl -fsSL https://bun.sh/install | bash
-export BUN_INSTALL="${HOME}/.bun"
-export PATH="${BUN_INSTALL}/bin:${PATH}"
-
-# ============================================================
-# 8. ctrlirl
-# ============================================================
-echo "Installing ctrlirl..."
-git clone https://github.com/majklovec/ctrlirl.git /opt/ctrlirl
-cd /opt/ctrlirl
-[[ -f package.json ]] && bun install
 
 # ============================================================
 # 9. Overlay (systemd, udev, etc.)

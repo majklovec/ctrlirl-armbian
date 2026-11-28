@@ -1,3 +1,10 @@
+# [1.3.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.2.0...v1.3.0) (2026-11-28)
+
+
+### Features
+
+* **image:** add firstlogin automation ([5e26cb0](https://github.com/majklovec/ctrlirl-armbian/commit/5e26cb03a9f74e8f200b2c1512e14c34d30cb776))
+
 # [1.2.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.1.0...v1.2.0) (2026-11-28)
 
 

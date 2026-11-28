@@ -1,3 +1,16 @@
+# [1.1.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.0.2...v1.1.0) (2026-11-28)
+
+
+### Bug Fixes
+
+* **build:** use correct ctrlirl-coder apt keyring ([a6eb933](https://github.com/majklovec/ctrlirl-armbian/commit/a6eb933623b78c12c131a65bc8a99701995bb7fe))
+
+
+### Features
+
+* **build:** install ctrlirl via apt ([aa3782f](https://github.com/majklovec/ctrlirl-armbian/commit/aa3782f06db3a6327929a30bc03613135a910fef))
+* **image:** configure WLAN AP with NAT ([dc41239](https://github.com/majklovec/ctrlirl-armbian/commit/dc41239260aa455fd6a2fe14fae1772473f16656))
+
 ## [1.0.2](https://github.com/majklovec/ctrlirl-armbian/compare/v1.0.1...v1.0.2) (2026-11-27)
 
 

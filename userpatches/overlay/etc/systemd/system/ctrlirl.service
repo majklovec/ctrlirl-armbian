@@ -1,0 +1,21 @@
+# ctrlirl.service
+#
+# CTRLIRL device client: serves the local web UI on port 80
+# (the role is selected via CLI / env / config file — see the deb,
+# which ships /usr/bin/ctrlirl). Runs as root because port 80 < 1024.
+
+[Unit]
+Description=CTRLIRL device client (0.0.0.0:80)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ctrlirl --host 0.0.0.0 --port 80 --config ./config.json
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

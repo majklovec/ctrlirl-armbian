@@ -1,0 +1,16 @@
+[Unit]
+Description=Prepare wlan0 MAC and remove conflicting p2p0 before NetworkManager
+After=sys-subsystem-net-devices-wlan0.device
+Before=NetworkManager.service wpa_supplicant.service
+Wants=sys-subsystem-net-devices-wlan0.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=-/sbin/iw dev p2p0 del
+ExecStartPre=-/sbin/ip link set p2p0 down
+ExecStart=/sbin/ip link set dev wlan0 address be:f4:d4:55:30:06
+ExecStartPost=/sbin/ip link set wlan0 up
+
+[Install]
+WantedBy=multi-user.target

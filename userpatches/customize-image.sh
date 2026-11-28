@@ -26,9 +26,9 @@ BUILD_DIR="${HOME}/rk-gst-build"
 # ============================================================
 mkdir -p /etc/apt/keyrings
 # Add the ctrlirl-coder apt repository (keyring + source list).
-curl -fsSL https://majklovec.github.io/ctrlirl-coder/deb/ctrlirl.asc \
-	-o /etc/apt/keyrings/ctrlirl.asc
-echo "deb [signed-by=/etc/apt/keyrings/ctrlirl.asc] https://majklovec.github.io/ctrlirl-coder/deb ctrlirl main" \
+curl -fsSL https://majklovec.github.io/ctrlirl-coder/deb/ctrlirl-coder.asc \
+	-o /etc/apt/keyrings/ctrlirl-coder.asc
+echo "deb [signed-by=/etc/apt/keyrings/ctrlirl-coder.asc] https://majklovec.github.io/ctrlirl-coder/deb ctrlirl main" \
 	>/etc/apt/sources.list.d/ctrlirl-coder.list
 
 # Add the ctrlirl apt repository (keyring + source list).

@@ -81,6 +81,23 @@ The workflow defaults to GitHub's `ubuntu-24.04-arm` runner. If disk space runs 
 
 ## Flashing
 
-Or use Etcher (https://www.balena.io/etcher/) to flash the images to SD cards. Or Armbian Imager (https://imager.armbian.com/) to flash and configure the images - choose Custom image (left bottom corner).
+1. Use Armbian Imager (https://imager.armbian.com/) to flash and configure the images - choose Custom image (left bottom corner).
+2. Use Balena Etcher (https://www.balena.io/etcher/) to flash the images to SD cards.
+3. Or manually write the image to the SD card using `dd`:
+
+```bash
+VERSION=v1.0.2
+NAME=$VERSION-Armbian_CtrlIRL_26.11.0-trunk_Orangepi5-plus_resolute_vendor_6.1.172_minimal.img.xz
+URL=https://github.com/majklovec/ctrlirl-armbian/releases/download/$VERSION/$NAME
+
+wget $URL
+wget $URL.sha
+
+sha256sum -c *.sha
+
+xzcat $NAME | sudo dd of=/dev/mmcblk0 bs=1M status=progress
+```
+
+Replace `/dev/mmcblk0` with the correct device path for your SD card.
 
 First login: `root` / `1234` (default Armbian credentials — change immediately). The image is reachable on the network as `ctrlirl.local` or via the MOTD status block on serial/TTL.

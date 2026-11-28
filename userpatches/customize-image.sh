@@ -1,17 +1,4 @@
 #!/bin/bash
-# userpatches/customize-image.sh
-#
-# Shared customization for the SD-card image and the eMMC auto-install image.
-# The eMMC variant is selected by BUILD_VARIANT="emmc" in
-# userpatches/config-orangepi5-plus-emmc.conf.
-#
-# FIX HISTORY:
-#   1. gstreamer-rockchip needed a newer MPP -> switched to rockchip-linux/mpp develop.
-#   2. libv4l-rkmpp needs libv4l2.pc -> added libv4l-dev.
-#   3. libv4l-rkmpp fails on .mmap (API mismatch) -> patch out the .mmap assignment.
-#   4. Bun installer requires unzip -> added unzip (+ curl) to the package list.
-#   5. ctrlirl-coder ships in its own apt repo -> add keyring + sources entry (section 1).
-
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -50,6 +37,9 @@ apt-get install -y --no-install-recommends \
 	gstreamer1.0-gl gstreamer1.0-tools \
 	libdrm-dev libx11-dev libwayland-dev libegl-dev libgles-dev \
 	avahi-daemon avahi-utils libnss-mdns \
+	nftables \
+	dnsmasq-base \
+	network-manager modemmanager \
 	ctrlirl-coder ctrlirl
 
 # ============================================================
@@ -228,6 +218,17 @@ if [[ "${BUILD_VARIANT:-sd}" == "emmc" ]]; then
 fi
 
 # ============================================================
-# 11. Summary
+# 11. Ifnames
+# ============================================================
+sed -i 's/^extraargs=.*/& net.ifnames=0/' /boot/armbianEnv.txt
+
+# ============================================================
+# 12. NetworkManager
+# ============================================================
+systemctl enable NetworkManager
+systemctl enable nftables
+
+# ============================================================
+# 99. Summary
 # ============================================================
 echo "Customization complete (hostname: ${HOSTNAME_VAL}, variant: ${BUILD_VARIANT:-sd})."

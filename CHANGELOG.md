@@ -1,3 +1,10 @@
+# [1.2.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.1.0...v1.2.0) (2026-11-28)
+
+
+### Features
+
+* **image:** configure WLAN AP, NAT and services ([ea33133](https://github.com/majklovec/ctrlirl-armbian/commit/ea33133caf411415cab925f1501b32731c4c286f))
+
 # [1.1.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.0.2...v1.1.0) (2026-11-28)
 
 

@@ -1,3 +1,10 @@
+# [1.4.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.3.0...v1.4.0) (2026-11-29)
+
+
+### Features
+
+* **image:** lock root shell after user creation ([fdb2420](https://github.com/majklovec/ctrlirl-armbian/commit/fdb24205dfad8af92ddf59431a1e16a68ff5b926))
+
 # [1.3.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.2.0...v1.3.0) (2026-11-28)
 
 

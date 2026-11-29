@@ -565,6 +565,21 @@ configure_passwordless_sudo() {
 	echo -e "Sudo: \x1B[92mpasswordless for sudo group\x1B[0m"
 }
 
+lock_root_shell() {
+	local cur
+	cur="$(getent passwd root | cut -d: -f7)"
+	if [[ "${cur}" == "/sbin/nologin" || "${cur}" == "/usr/sbin/nologin" ]]; then
+		echo -e "Root shell: \x1B[92mallow login (nologin)\x1B[0m"
+		return 0
+	fi
+	if usermod -s /sbin/nologin root; then
+		echo -e "Root shell: \x1B[92mallow login (nologin)\x1B[0m"
+		return 0
+	fi
+	echo "Failed to lock root shell" >&2
+	return 1
+}
+
 #-------------------------------------------------------------------------------
 
 set_keyboard() {
@@ -746,6 +761,12 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 		fi
 	fi
 	trap - INT
+
+	# The regular user now exists — lock the root console shell. This must
+	# happen here (not earlier): the automation itself runs as root, and the
+	# regular user is only created above. If user creation failed we exited
+	# before this, leaving root usable for recovery.
+	lock_root_shell || exit 1
 
 	trap '' 2
 	set_timezone_and_locales || exit 1

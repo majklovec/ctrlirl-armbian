@@ -1,5 +1,5 @@
 #!/bin/bash
-# CtrlIRL — stav komponent: client, SRTLA, modemy, OBS, LAN IP, CPU
+# CtrlIRL — stav komponent: client, modemy, LAN IP, CPU
 
 set -o pipefail
 
@@ -8,23 +8,18 @@ RED='\e[91m'
 YELLOW='\e[93m'
 CYAN='\e[96m'
 RESET='\e[0m'
-on() { printf "${GREEN}● %s${RESET}" "$1"; }
-off() { printf "${RED}● %s${RESET}" "$1"; }
-warn() { printf "${YELLOW}● %s${RESET}" "$1"; }
+
+print_status() {
+	printf '  %-10s%b● %s%b\n' "$1:" "$2" "$3" "$RESET"
+}
+
+printf '\n %bCtrlIRL stav:%b\n' "$CYAN" "$RESET"
 
 # --- CtrlIRL client ---
-CS="off"
-CL="Neběží"
-for svc in ctrlirl; do
-	if systemctl is-active --quiet "$svc" 2>/dev/null; then
-		CS="on"
-		CL="Běží ($svc)"
-		break
-	fi
-done
-if [[ "$CS" == "off" ]] && pgrep -f 'bun.*client\.ts' >/dev/null 2>&1; then
-	CS="on"
-	CL="Běží (proces)"
+if systemctl is-active --quiet "ctrlirl" 2>/dev/null; then
+	print_status "Client" "$GREEN" "running"
+else
+	print_status "Client" "$RED" "stopped"
 fi
 
 # --- Modemy (ModemManager) ---
@@ -32,32 +27,31 @@ MODEMS=0
 if command -v mmcli >/dev/null 2>&1; then
 	MODEMS=$(mmcli -L 2>/dev/null | grep -c 'Modem/' || true)
 fi
-
-# --- LAN IP ---
-LAN_IP="$(ip -4 -o addr show scope global 2>/dev/null |
-	awk '{print $4}' | cut -d/ -f1 | head -1)"
-
-# --- CPU teplota ---
-CPU_TEMP=""
-for tz in /sys/class/thermal/thermal_zone*/temp; do
-	if [[ -r "$tz" ]]; then
-		t=$(($(cat "$tz") / 1000))
-		if ((t > 0 && t < 150)); then
-			CPU_TEMP="${t}°C"
-			break
-		fi
-	fi
-done
-
-# --- výstup ---
-echo ""
-printf " ${CYAN}CtrlIRL stav:${RESET}\n"
-printf "  Client:   %s\n" "$([[ "$CS" == "on" ]] && on "$CL" || off "$CL")"
 if ((MODEMS > 0)); then
-	printf "  Modemy:   %s\n" "$(on "$MODEMS připojeny")"
+	print_status "Modemy" "$GREEN" "$MODEMS connected"
 else
-	printf "  Modemy:   %s\n" "$(warn "žádný")"
+	print_status "Modemy" "$YELLOW" "none"
 fi
 
-printf "  LAN IP:   %s\n" "${LAN_IP:-N/A}"
-[[ -n "$CPU_TEMP" ]] && printf "  CPU:      %s\n" "$CPU_TEMP"
+# --- LAN IP ---
+LAN_IP=""
+if addresses=$(ip -4 -o addr show scope global 2>/dev/null) &&
+	read -r _ _ _ address _ <<<"$addresses"; then
+	LAN_IP="${address%/*}"
+fi
+printf '  LAN IP:   %s\n' "${LAN_IP:-N/A}"
+
+# --- CPU teplota ---
+for temp_file in /sys/class/thermal/thermal_zone*/temp; do
+	[[ -r "$temp_file" ]] || continue
+	if ! IFS= read -r temp_milli <"$temp_file" || [[ ! $temp_milli =~ ^-?[0-9]{1,6}$ ]]; then
+		printf 'ctrlirl-status: invalid thermal reading from %s\n' "$temp_file" >&2
+		continue
+	fi
+	[[ $temp_milli == -* ]] && continue
+	temp_c=$((10#$temp_milli / 1000))
+	if ((temp_c > 0 && temp_c < 150)); then
+		printf '  CPU:      %s°C\n' "$temp_c"
+		break
+	fi
+done

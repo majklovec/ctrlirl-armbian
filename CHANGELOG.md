@@ -1,3 +1,10 @@
+# [1.6.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.5.0...v1.6.0) (2026-12-01)
+
+
+### Features
+
+* **image:** pin CERALIVE media stack ([6784f02](https://github.com/majklovec/ctrlirl-armbian/commit/6784f024011399dc299cbc0de4c2a803ac998dac))
+
 # [1.5.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.4.1...v1.5.0) (2026-12-01)
 
 

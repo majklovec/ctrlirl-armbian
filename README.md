@@ -25,11 +25,11 @@ Two image variants are built from this repo:
 - **Base**: Armbian (Debian Resolute, `vendor` kernel branch, `sbc` tuning profile), headless — no desktop
 - **Hostname** `ctrlirl`, DNS via `systemd-resolved`, mDNS via Avahi (`ctrlirl.local`)
 - **Rockchip media stack, built from source at image build time**:
-    - [mpp (develop)](https://github.com/rockchip-linux/mpp) — hardware encode/decode
-    - [librga-rockchip](https://github.com/tsukumijima/librga-rockchip)
-    - [gstreamer-rockchip](https://github.com/JeffyCN/mirrors) (MPP + RGA plugins)
+    - [mpp 1.5.0](https://github.com/tsukumijima/mpp-rockchip/releases/tag/v1.5.0-1-20250110-194af18) + [CERALIVE librga 1.10.5+ceralive.1](https://github.com/CERALIVE/librga) — pinned debs (SHA-256 verified, `apt-mark hold`), the exact pair the GStreamer fork is validated against (`ci/mpp-pin.env`); newer MPP `develop` rejects fork encoder config keys
+    - [CERALIVE/gstreamer-rockchip](https://github.com/CERALIVE/gstreamer-rockchip) @ `2a4d993` (MPP + RGA plugins; RGA element is `rgaconvert`)
     - [libv4l-rkmpp](https://github.com/JeffyCN/libv4l-rkmpp) (patched: `.mmap` entry removed to match the stock `libv4l-dev` struct)
-    - **Encoder gotcha (verified 2026-12-01):** `mpph265enc` only accepts DMABuf-allocated NV12. The MJPEG pipeline must therefore decode with `vipsjpegdec` (sysmem NV12, from `gstreamer1.0-plugins-bad`) — *not* `mppjpegdec` (DMABuf) — whenever a `textoverlay`/`compositor` sits between decoder and encoder. With `mppjpegdec` the overlay breaks the DMABuf chain and the pipeline fails in <1 s with `not-negotiated (-4)` and zero kernel noise. Verified on Orange Pi 5 Plus: 4K@25 MJPG + overlay + `mpph265enc` sustains with software load ≈ 0.2.
+    - **DMABuf / overlay (verified 2026-12-01):** with the JeffyCN plugins `mppjpegdec ! textoverlay ! mpph265enc` failed with `not-negotiated (-4)` (decoder forced DMABuf, textoverlay rejected it) and the encoder emitted two `gst_is_dmabuf_memory` CRITICALs per frame. The CERALIVE fork fixes both: the unchanged pipeline negotiates, overlay is burned in, encoder imports frames zero-copy, 0 CRITICALs (4K@25 MJPG on Orange Pi 5 Plus).
+    - **Fork caveats:** `mpph265enc`/`mpph264enc` rate props are `bitrate`/`bitrate-max`/`bitrate-min` (bps) — `bps=`/`bps-max=` are gone. CPU copies and RGA → system-memory output are refused unless `GST_MPP_ALLOW_CPU_COPY=1` (e.g. `rgaconvert ! video/x-raw,width=…` feeding a CPU element).
 - **CtrlIRL software**: [ctrlirl](https://github.com/majklovec/ctrlirl) in `/opt/ctrlirl` (installed with Bun) + the `ctrlirl-coder` package from the project apt repo
 - **USB/hardware**: Huawei 4G modem support (deterministic interface naming + MAC via `huawei-net`, storage ignored), capture-card symlinks (`hdmirx` for the HDMI RX, `usb_capture` for UVC devices), USB audio card naming for ctrlirl, USB storage automount
 - **Tuning**: XHCI IRQs pinned to big cores (`rk3588-configure-irq-affinity`), SPI bootloader disabled for eMMC boards, LED setup, `ttyFIQ0` console, `cma=128M`, `net.ifnames=0`, and sysctls for low-latency multicast (TTL 65, 8 MB `rmem_max`, no fb tunnels)

@@ -80,50 +80,45 @@ cleanup_component() {
 	rm -rf "${BUILD_DIR}/$1"
 }
 
-build_mpp() {
-	echo "=== Building Rockchip MPP (rockchip-linux/mpp, develop branch) ==="
-	rm -rf mpp-rockchip
-	git clone --depth=1 --single-branch --branch develop \
-		https://github.com/rockchip-linux/mpp mpp-rockchip
-	cmake -B mpp-rockchip/build -S mpp-rockchip \
-		-DCMAKE_INSTALL_PREFIX=/usr \
-		-DCMAKE_INSTALL_LIBDIR=lib/aarch64-linux-gnu \
-		-DCMAKE_BUILD_TYPE=Release \
-		-DBUILD_SHARED_LIBS=ON \
-		-DBUILD_TEST=OFF \
-		-DCMAKE_POLICY_VERSION_MINIMUM=3.5
-	cmake --build mpp-rockchip/build -j"$(nproc)"
-	cmake --install mpp-rockchip/build
+# CERALIVE/gstreamer-rockchip is validated against one exact MPP + librga pair
+# (its ci/mpp-pin.env). Newer MPP (rockchip-linux develop) rejects config keys
+# the fork sets (e.g. tune:anti_flicker_str), so the libraries come from the
+# same URL+SHA-256 pinned debs, not from a source build.
+MPP_RELEASE_BASE=https://github.com/tsukumijima/mpp-rockchip/releases/download/v1.5.0-1-20250110-194af18
+RGA_RELEASE_BASE=https://github.com/CERALIVE/librga/releases/download/1.10.5+ceralive.1
+PINNED_DEBS=(
+	"${MPP_RELEASE_BASE}/librockchip-mpp1_1.5.0-1_arm64.deb fe839d41010def25b2c096581815fd26214680bf9720fc47ff2c7afe501f6bcd"
+	"${MPP_RELEASE_BASE}/librockchip-mpp-dev_1.5.0-1_arm64.deb aa38d6476ff4798623b37f09845436ab80d730f42c17e305f43ba7a892ee34fe"
+	"${RGA_RELEASE_BASE}/librga2-ceralive_1.10.5+ceralive.1_arm64.deb 5f8ea1f259b95d5bf6fbe68edf03bf08820ab7bc8d4d17bfc1fc4a00344c7bb3"
+	"${RGA_RELEASE_BASE}/librga-ceralive-dev_1.10.5+ceralive.1_arm64.deb 8dd35334ed1022ff8e64a86b3ac426abb847bf36f3ccff2746a658ccc0d8577a"
+)
+GST_ROCKCHIP_REPO=https://github.com/CERALIVE/gstreamer-rockchip
+GST_ROCKCHIP_COMMIT=2a4d993807568335e731a66230482cddcc4d852c
 
-	local mpp_inc="/usr/include/rockchip"
-	if ! grep -rq 'mpp_frame_get_fmt_layout' "${mpp_inc}/"; then
-		echo "ERROR: mpp_frame_get_fmt_layout() not found under ${mpp_inc}/." >&2
-		exit 1
-	fi
-	if ! grep -rq 'MPP_FMT_AFBC16X16' "${mpp_inc}/"; then
-		echo "ERROR: MPP_FMT_AFBC16X16 not found under ${mpp_inc}/." >&2
-		exit 1
-	fi
-	echo "MPP headers verified: mpp_frame_get_fmt_layout + MPP_FMT_AFBC16X16 present."
-	cleanup_component mpp-rockchip
-}
-
-build_librga() {
-	echo "=== Building librga ==="
-	rm -rf librga-rockchip
-	git clone --depth=1 https://github.com/tsukumijima/librga-rockchip librga-rockchip
-	meson setup librga-rockchip/build librga-rockchip \
-		--prefix=/usr --libdir=lib/aarch64-linux-gnu --buildtype=release
-	ninja -C librga-rockchip/build
-	ninja -C librga-rockchip/build install
-	cleanup_component librga-rockchip
+install_mpp_rga() {
+	echo "=== Installing pinned MPP 1.5.0 + CERALIVE librga ==="
+	local dir="${BUILD_DIR}/pinned-debs" entry url sha deb
+	local -a debs=()
+	mkdir -p "${dir}"
+	for entry in "${PINNED_DEBS[@]}"; do
+		read -r url sha <<<"${entry}"
+		deb="${dir}/${url##*/}"
+		curl -fsSL --retry 3 -o "${deb}" "${url}"
+		echo "${sha}  ${deb}" | sha256sum -c -
+		debs+=("${deb}")
+	done
+	apt-get install -y --no-install-recommends "${debs[@]}"
+	# Keep apt from swapping the validated pair for a distro/Armbian build.
+	apt-mark hold librockchip-mpp1 librockchip-mpp-dev librga2-ceralive librga-ceralive-dev
+	cleanup_component pinned-debs
 }
 
 build_gst_rockchip() {
-	echo "=== Building gstreamer-rockchip ==="
+	echo "=== Building gstreamer-rockchip (CERALIVE fork @ ${GST_ROCKCHIP_COMMIT:0:7}) ==="
 	rm -rf gstreamer-rockchip
-	git clone --depth=1 --single-branch --branch gstreamer-rockchip \
-		https://github.com/JeffyCN/mirrors gstreamer-rockchip
+	git init -q gstreamer-rockchip
+	git -C gstreamer-rockchip fetch -q --depth=1 "${GST_ROCKCHIP_REPO}" "${GST_ROCKCHIP_COMMIT}"
+	git -C gstreamer-rockchip checkout -q FETCH_HEAD
 	meson setup gstreamer-rockchip/build gstreamer-rockchip \
 		--prefix=/usr --libdir=lib/aarch64-linux-gnu --buildtype=release \
 		-Drockchipmpp=enabled -Drga=enabled
@@ -148,8 +143,7 @@ build_libv4l_rkmpp() {
 	cleanup_component libv4l-rkmpp
 }
 
-build_mpp
-build_librga
+install_mpp_rga
 build_gst_rockchip
 build_libv4l_rkmpp
 

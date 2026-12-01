@@ -1,3 +1,10 @@
+## [1.6.1](https://github.com/majklovec/ctrlirl-armbian/compare/v1.6.0...v1.6.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **status:** optimize ([2df2c00](https://github.com/majklovec/ctrlirl-armbian/commit/2df2c00ef96a88b97ce9740f5257fbcdb732a186))
+
 # [1.6.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.5.0...v1.6.0) (2026-12-01)
 
 

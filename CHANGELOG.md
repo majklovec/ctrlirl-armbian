@@ -1,3 +1,10 @@
+## [1.4.1](https://github.com/majklovec/ctrlirl-armbian/compare/v1.4.0...v1.4.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **image:** use absolute ctrlirl config path ([d5cd30c](https://github.com/majklovec/ctrlirl-armbian/commit/d5cd30cca7f36d8be06edbfa1283663121165596))
+
 # [1.4.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.3.0...v1.4.0) (2026-11-29)
 
 

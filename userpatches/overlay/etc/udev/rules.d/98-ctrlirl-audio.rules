@@ -1,0 +1,31 @@
+# ctrlirl audio card naming.
+#
+# ctrlirl (majklovec/ctrlirl) enumerates ALSA cards by the id in
+# /sys/class/sound/card*/id when it builds the encoder's audio source list,
+# so cameras and other USB audio devices get stable, recognizable ids
+# (C4K, usbaudio, ...). The daemon discovers cards itself, so unlike the old
+# belaUI rules nothing is signalled after a rename.
+SUBSYSTEM!="sound", GOTO="end"
+ENV{SOUND_INITIALIZED}!="1", GOTO="end"
+ENV{ID_BUS}!="usb", GOTO="end"
+
+ACTION!="change", GOTO="end"
+
+# the Cam Link 4K's audio id defaults to C4K - don't modify it
+ATTR{id}=="C4K", GOTO="end"
+
+# it looks like sometimes OA4 comes up without an ID, try to set it
+ENV{ID_MODEL}=="OsmoAction4", ATTR{id}="OsmoAction4", GOTO="end"
+
+# don't rename the OP3 audio input
+ATTR{id}=="DJIPocket3", GOTO="end"
+
+# the OA5's, OA6's and OP4's names might include part of the SN, discard it
+ATTR{id}=="OsmoAction5*", ATTR{id}="OsmoAction5", GOTO="end"
+ATTR{id}=="OsmoAction6*", ATTR{id}="OsmoAction6", GOTO="end"
+ATTR{id}=="OsmoPocket4*", ATTR{id}="OsmoPocket4", GOTO="end"
+
+# set the id for the first USB audio card that's not a camlink 4K
+ATTR{id}="usbaudio"
+
+LABEL="end"

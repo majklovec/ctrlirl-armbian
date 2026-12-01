@@ -30,7 +30,7 @@ apt-get install -y --no-install-recommends \
 	software-properties-common \
 	nano build-essential git tcl libssl-dev nodejs npm usb-modeswitch \
 	ca-certificates pkg-config cmake meson ninja-build \
-	curl unzip \
+	curl jq unzip \
 	libv4l-0 libv4l-dev \
 	libgstreamer1.0-dev \
 	libgstreamer-plugins-base1.0-dev \

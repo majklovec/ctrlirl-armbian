@@ -4,10 +4,24 @@
 set -o pipefail
 
 # --- role ---
+CONFIG="/root/ctrlirl/config.json"
 ROLE=""
-for f in /etc/ctrlirl/role /opt/ctrlirl/role; do
-    [[ -r "$f" ]] && { ROLE="$(head -1 "$f" | tr -d '\n')"; break; }
-done
+if [[ -f "$CONFIG" ]]; then
+    ROLE="$(jq -rs '
+        if length == 1 and (.[0] | type == "object") then .[0].role
+        else error("expected a single config object")
+        end
+        | if . == null or . == "" then empty
+          elif type == "string" and (test("[[:cntrl:]]") | not) then .
+          else error("role must be a string without control characters")
+          end
+    ' "$CONFIG")" || ROLE=""
+fi
+if [[ -z "$ROLE" ]]; then
+    for f in /etc/ctrlirl/role /opt/ctrlirl/role; do
+        [[ -r "$f" ]] && { ROLE="$(head -1 "$f" | tr -d '\n')"; break; }
+    done
+fi
 if [[ -z "$ROLE" ]] && command -v systemctl >/dev/null 2>&1; then
     units="$(systemctl list-units --type=service --state=running --no-legend 2>/dev/null || true)"
     if   grep -qiE 'ctrlirl.*relay'   <<<"$units"; then ROLE="relay"
@@ -39,8 +53,7 @@ else
 fi
 printf '\e[0m'
 
-LINE=""
-[[ -n "$VERSION" ]] && LINE+=" Verze: \e[92m${VERSION}\e[0m"
-[[ -n "$ROLE"    ]] && LINE+="   Role: \e[93m${ROLE}\e[0m"
-[[ -n "$LINE"    ]] && printf '%b\n' "$LINE"
+[[ -n "$VERSION" ]] && printf ' Verze: \e[92m%s\e[0m' "$VERSION"
+[[ -n "$ROLE"    ]] && printf '   Role: \e[93m%s\e[0m' "$ROLE"
+[[ -n "$VERSION" || -n "$ROLE" ]] && printf '\n'
 echo ""

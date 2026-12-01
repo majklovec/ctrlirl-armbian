@@ -29,6 +29,7 @@ Two image variants are built from this repo:
     - [librga-rockchip](https://github.com/tsukumijima/librga-rockchip)
     - [gstreamer-rockchip](https://github.com/JeffyCN/mirrors) (MPP + RGA plugins)
     - [libv4l-rkmpp](https://github.com/JeffyCN/libv4l-rkmpp) (patched: `.mmap` entry removed to match the stock `libv4l-dev` struct)
+    - **Encoder gotcha (verified 2026-12-01):** `mpph265enc` only accepts DMABuf-allocated NV12. The MJPEG pipeline must therefore decode with `vipsjpegdec` (sysmem NV12, from `gstreamer1.0-plugins-bad`) — *not* `mppjpegdec` (DMABuf) — whenever a `textoverlay`/`compositor` sits between decoder and encoder. With `mppjpegdec` the overlay breaks the DMABuf chain and the pipeline fails in <1 s with `not-negotiated (-4)` and zero kernel noise. Verified on Orange Pi 5 Plus: 4K@25 MJPG + overlay + `mpph265enc` sustains with software load ≈ 0.2.
 - **CtrlIRL software**: [ctrlirl](https://github.com/majklovec/ctrlirl) in `/opt/ctrlirl` (installed with Bun) + the `ctrlirl-coder` package from the project apt repo
 - **USB/hardware**: Huawei 4G modem support (deterministic interface naming + MAC via `huawei-net`, storage ignored), capture-card symlinks (`hdmirx` for the HDMI RX, `usb_capture` for UVC devices), USB audio card naming for ctrlirl, USB storage automount
 - **Tuning**: XHCI IRQs pinned to big cores (`rk3588-configure-irq-affinity`), SPI bootloader disabled for eMMC boards, LED setup, `ttyFIQ0` console, `cma=128M`, `net.ifnames=0`, and sysctls for low-latency multicast (TTL 65, 8 MB `rmem_max`, no fb tunnels)

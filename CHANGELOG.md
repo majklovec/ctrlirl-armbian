@@ -1,3 +1,10 @@
+# [1.5.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.4.1...v1.5.0) (2026-12-01)
+
+
+### Features
+
+* **image:** replace belaUI audio rules ([cf807df](https://github.com/majklovec/ctrlirl-armbian/commit/cf807dfa76b05f2f31efee47c0a16e7e76060c5a))
+
 ## [1.4.1](https://github.com/majklovec/ctrlirl-armbian/compare/v1.4.0...v1.4.1) (2026-12-01)
 
 

@@ -1,6 +1,6 @@
 {
     "name": "ctrlirl-armbian",
-    "version": "1.4.1",
+    "version": "1.5.0",
     "private": true,
     "description": "CtrlIRL Armbian image builder and release pipeline",
     "devDependencies": {

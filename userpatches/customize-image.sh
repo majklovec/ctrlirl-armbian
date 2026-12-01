@@ -188,6 +188,10 @@ if [ -d /tmp/overlay ]; then
 	echo "Applying overlay files..."
 	cp -r --no-preserve=ownership /tmp/overlay/. /
 
+	# The deb does not ship the config directory; ctrlirl.service reads
+	# /etc/ctrlirl/config.json, so make sure it exists in the image.
+	mkdir -p /etc/ctrlirl
+
 	# Fix permissions on custom udev rules & hwdb files
 	if [ -d /tmp/overlay/etc/udev/rules.d ]; then
 		find /etc/udev/rules.d -maxdepth 1 -type f -name '*.rules' -exec chmod 0644 {} +

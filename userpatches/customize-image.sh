@@ -201,6 +201,7 @@ if [ -d /tmp/overlay ]; then
 	if [ -d /tmp/overlay/etc/udev/rules.d ]; then
 		find /etc/udev/rules.d -maxdepth 1 -type f -name '*.rules' -exec chmod 0644 {} +
 	fi
+	udevadm control --reload-rules && udevadm trigger
 
 	# Enable any custom systemd services shipped in overlay/etc/systemd/system/
 	# (excluding the eMMC-only installer service handled in section 10)

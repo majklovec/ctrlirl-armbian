@@ -1,3 +1,15 @@
+# [1.8.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.7.0...v1.8.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **image:** install full dnsmasq ([8d7aa65](https://github.com/majklovec/ctrlirl-armbian/commit/8d7aa65dd8f798a3bd4c8baba9b3a8720803bf55))
+
+
+### Features
+
+* **image:** add eth0 netplan and nftables nat ([731bb0a](https://github.com/majklovec/ctrlirl-armbian/commit/731bb0a535bc4edfdd16f4fb9504f4b9559ef312))
+
 # [1.7.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.6.3...v1.7.0) (2026-12-02)
 
 

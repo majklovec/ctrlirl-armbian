@@ -1,3 +1,10 @@
+# [1.7.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.6.3...v1.7.0) (2026-12-02)
+
+
+### Features
+
+* **image:** localize first-login and reload udev ([7222594](https://github.com/majklovec/ctrlirl-armbian/commit/72225940967a7ed15c83449abbfb6cef9a9aa29b))
+
 ## [1.6.3](https://github.com/majklovec/ctrlirl-armbian/compare/v1.6.2...v1.6.3) (2026-12-02)
 
 

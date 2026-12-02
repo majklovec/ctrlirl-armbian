@@ -216,6 +216,15 @@ if [ -d /tmp/overlay ]; then
 fi
 
 # ============================================================
+# 9a. First-login console policy
+# ============================================================
+# Keep the tty1 wizard from taking the lock before SSH or serial setup.
+if systemctl is-enabled --quiet armbian-firstrun-gui.service; then
+	systemctl --no-reload disable armbian-firstrun-gui.service
+fi
+systemctl --no-reload mask armbian-firstrun-gui.service
+
+# ============================================================
 # 10. eMMC-only: first-boot auto-installer
 # ============================================================
 if [[ "${BUILD_VARIANT:-sd}" == "emmc" ]]; then

@@ -101,4 +101,4 @@ xzcat $NAME | sudo dd of=/dev/mmcblk0 bs=1M status=progress
 
 Replace `/dev/mmcblk0` with the correct device path for your SD card.
 
-First login: `root` / `1234` (default Armbian credentials — change immediately). The image is reachable on the network as `ctrlirl.local` or via the MOTD status block on serial/TTL.
+First login: connect over SSH (`ctrlirl.local`) or use the serial/TTL console and sign in as `root` with password `1234` (default Armbian credentials — change immediately). On the serial console, press Enter when prompted to start setup. Both image variants disable Armbian's boot-time tty1 wizard so it cannot block setup over SSH or serial.

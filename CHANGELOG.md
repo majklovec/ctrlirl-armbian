@@ -1,3 +1,10 @@
+## [1.6.2](https://github.com/majklovec/ctrlirl-armbian/compare/v1.6.1...v1.6.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **image:** disable first-run wizard ([2f184f9](https://github.com/majklovec/ctrlirl-armbian/commit/2f184f9798515056f76cc07201d5f57c38fe39e2))
+
 ## [1.6.1](https://github.com/majklovec/ctrlirl-armbian/compare/v1.6.0...v1.6.1) (2026-12-01)
 
 

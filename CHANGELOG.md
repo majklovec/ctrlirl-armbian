@@ -1,3 +1,10 @@
+## [1.6.3](https://github.com/majklovec/ctrlirl-armbian/compare/v1.6.2...v1.6.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **service:** drop explicit config path ([c8fc1ed](https://github.com/majklovec/ctrlirl-armbian/commit/c8fc1eddff94ccbffe7c9449c1d5ef168b58ab20))
+
 ## [1.6.2](https://github.com/majklovec/ctrlirl-armbian/compare/v1.6.1...v1.6.2) (2026-12-02)
 
 

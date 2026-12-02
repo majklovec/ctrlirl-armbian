@@ -50,7 +50,7 @@ apt-get install -y --no-install-recommends \
 	v4l-utils \
 	avahi-daemon avahi-utils libnss-mdns \
 	nftables \
-	dnsmasq-base \
+	dnsmasq \
 	network-manager modemmanager \
 	ctrlirl-coder ctrlirl
 

@@ -280,6 +280,12 @@ declare -A T_CS=(
 	["Root shell: "]="Root shell: "
 	["Support status: %s"]="Stav podpory: %s"
 	["Timezone: "]="Časové pásmo: "
+	["Detected country: "]="Zjištěná země: "
+	["Current hostname: "]="Aktuální hostname: "
+	["New hostname [ %s ]: "]="Nový hostname [ %s ]: "
+	["Hostname set to: "]="Hostname nastaveno na: "
+	["Invalid hostname: %s "]="Neplatný hostname: %s "
+	["Hostname: "]="Hostname: "
 	["Use this language and region? [Y/n]"]="Použít tento jazyk a oblast? [A/n]"
 	["Warning: "]="Varování: "
 	["Warning: a reboot is needed to finish resizing the filesystem"]="Varování: pro dokončení změny velikosti souborového systému je nutný restart."
@@ -423,6 +429,12 @@ declare -A T_SK=(
 	["Language:"]="Jazyk:"
 	["Locale:"]="Región (locale):"
 	["Timezone:"]="Časová zóna:"
+	["Detected country: "]="Zistená krajina: "
+	["Current hostname: "]="Aktuálny hostiteľ: "
+	["New hostname [ %s ]: "]="Nový hostiteľ [ %s ]: "
+	["Hostname set to: "]="Hostiteľ nastavený na: "
+	["Invalid hostname: %s "]="Neplatný hostiteľ: %s "
+	["Hostname: "]="Hostiteľ: "
 	["Location not detected."]="Polohu sa nepodarilo zistiť."
 	["Use this language and region?"]="Použiť tento jazyk a región?"
 	["Change settings"]="Zmeniť nastavenie"
@@ -519,9 +531,11 @@ geolocate() {
 }
 
 # Country code -> UI language (en/cs/sk); empty when unknown.
+# Only CZ/SK have a supported non-English home language.
 suggest_lang_from_country() {
 	case "${1:-}" in
-	CZ | SK) echo "${FIRSTLOGIN_LANG_DEFAULT:-cs}" ;;
+	CZ) echo "cs" ;;
+	SK) echo "sk" ;;
 	esac
 }
 
@@ -932,6 +946,51 @@ set_keyboard() {
 	return 0
 }
 
+apply_hostname() {
+	local hostname="$1" _f
+	# valid RFC 952/1123 label, else keep the current name
+	[[ "${hostname}" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || {
+		echo -e "$(t 'Invalid hostname: %s ' "${hostname}")\x1B[0m"
+		return 0
+	}
+
+	_f="/etc/hostname"
+	if printf '%s\n' "${hostname}" >"${_f}.tmp"; then
+		atomic_write "${_f}.tmp" "${_f}" 644 || return 1
+	else
+		rm -f "${_f}.tmp"
+		return 1
+	fi
+	hostname "${hostname}" 2>/dev/null
+	_f="/etc/hosts"
+	if sed "s/^127\.0\.1\.1[[:blank:]].*$/127.0.1.1\t${hostname}/" "${_f}" >"${_f}.tmp"; then
+		atomic_write "${_f}.tmp" "${_f}" 644 || return 1
+	else
+		rm -f "${_f}.tmp"
+		return 1
+	fi
+	echo -e "$(t 'Hostname set to: ')\x1B[92m${hostname}\x1B[0m"
+}
+
+set_hostname() {
+	local current input
+	current=$(cat /etc/hostname 2>/dev/null)
+
+	if [[ -n "${PRESET_HOSTNAME}" ]]; then
+		apply_hostname "${PRESET_HOSTNAME}" || return 1
+		return 0
+	fi
+	[[ $preset_unattended == 1 ]] && return 0
+	# ask only when geolocation yielded a country; default is the current name
+	[[ -n "${CCODE:-}" ]] || return 0
+
+	echo -e "\n$(t 'Detected country: ')\x1B[92m${CCODE}\x1B[0m"
+	[[ -n "${current}" ]] &&
+		echo -e "$(t 'Current hostname: ')\x1B[92m${current}\x1B[0m"
+	read -r -e -p "$(t 'New hostname [ %s ]: ' "${current:-$(t 'Hostname: ')}")" input
+	apply_hostname "${input:-${current}}" || return 1
+}
+
 ask_keyboard() {
 	[[ -z "${PRESET_KEYBOARD_LAYOUT}" && "${preset_unattended}" != 1 ]] || return 0
 	[[ "$(tty)" =~ ^/dev/tty[0-9]+$ ]] || return 0
@@ -1058,6 +1117,9 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 	# First step: UI language, locale (offered from geolocation) and timezone.
 	# Everything after this prompt continues in the chosen language.
 	set_timezone_and_locales || exit 1
+
+	# Set the hostname (interactive: prefilled from geolocation, preset: PRESET_HOSTNAME).
+	set_hostname || exit 1
 
 	# Set the keymap before we prompt for a user password on the console.
 	keyboard_done=0

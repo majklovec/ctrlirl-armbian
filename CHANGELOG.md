@@ -1,3 +1,10 @@
+## [1.9.1](https://github.com/majklovec/ctrlirl-armbian/compare/v1.9.0...v1.9.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **image:** simplify udev capture rules ([0213710](https://github.com/majklovec/ctrlirl-armbian/commit/0213710dfb21d9fb1def2559218bf22deeac43d0))
+
 # [1.9.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.8.0...v1.9.0) (2026-12-04)
 
 

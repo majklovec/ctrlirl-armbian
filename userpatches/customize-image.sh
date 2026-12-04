@@ -26,6 +26,7 @@ echo "deb [signed-by=/etc/apt/keyrings/ctrlirl.asc] https://majklovec.github.io/
 
 apt-get update
 apt-get upgrade -y
+
 apt-get install -y --no-install-recommends \
 	software-properties-common \
 	nano build-essential git tcl libssl-dev nodejs npm usb-modeswitch \

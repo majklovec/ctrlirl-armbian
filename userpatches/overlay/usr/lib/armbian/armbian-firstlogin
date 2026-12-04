@@ -371,6 +371,10 @@ declare -A T_CS=(
 	["WARNING: a reboot is needed to finish resizing the filesystem"]="POZOR: pro dokončení změny velikosti souborového systému je nutný restart."
 	["Please reboot the system now"]="Prosím, restartujte systém nyní"
 	["User creation failed. Retrying on next login."]="Vytvoření uživatele selhalo. Zkuste to znovu při dalším přihlášení."
+	["Location not detected. Choose a language."]="Polohu se nepodařilo zjistit. Vyberte jazyk."
+	["Suggested language: "]="Doporučený jazyk: "
+	["Please enter your choice: [ %s ]:"]="Zadejte svou volbu: [ %s ]: "
+	["recommended"]="doporučeno"
 )
 
 declare -A T_SK=(
@@ -486,6 +490,10 @@ declare -A T_SK=(
 	["WARNING: a reboot is needed to finish resizing the filesystem"]="POZOR: na dokončenie zmeny veľkosti súborového systému je potrebný reštart."
 	["Please reboot the system now"]="Prosím, reštartujte systém teraz"
 	["User creation failed. Retrying on next login."]="Vytvorenie používateľa zlyhalo. Skúste to znova pri ďalšom prihlásení."
+	["Location not detected. Choose a language."]="Polohu sa nepodarilo zistiť. Vyberte jazyk."
+	["Suggested language: "]="Odporúčaný jazyk: "
+	["Please enter your choice: [ %s ]:"]="Zadajte svoju voľbu: [ %s ]: "
+	["recommended"]="odporúčané"
 )
 
 geolocate() {
@@ -516,7 +524,7 @@ geolocate() {
 			fi
 			logger -t armbian-firstlogin "geolocation: ${url} failed, try ${round}, curl exit ${rc}, reply: ${json:0:80}"
 		done <<-EOT
-			https://ipwhois.app/json/${PUBLIC_IP} "\(.timezone // "")|\(.country_code // "")"
+			https://ipwhois.app/json/ "\(.timezone // "")|\(.country_code // "")"
 			https://ipinfo.io/json "\(.timezone // "")|\(.country // "")"
 			https://ipwho.is/ "\(.timezone.id // "")|\(.country_code // "")"
 			https://get.geojs.io/v1/ip/geo.json "\(.timezone // "")|\(.country_code // "")"
@@ -590,23 +598,55 @@ suggest_timezone_from_lang() {
 }
 
 set_timezone_and_locales() {
-	local response lang suggested offer i
+	local response lang offer i
 	local -a lang_opts=(en cs sk)
 
-	# --- 1) Language: asked first, so the whole wizard continues in this
-	#        language from here on.
-	if [[ -z "$PRESET_LANGUAGE" && $preset_unattended != 1 ]]; then
+	# --- 1) Geolocate first, so the language question can be preselected
+	#        and locale/timezone can follow the physical location.
+	if [[ -z "${PRESET_LANGUAGE}${PRESET_LOCALE}${PRESET_TIMEZONE}" ]]; then
 		echo -e "\n$(t 'Language and region')\n"
 		echo -e "$(t 'First let us set your language, locale and timezone.')"
+		IFS='|' read -r TZDATA CCODE < <(geolocate)
+		GEO_FAILED=0
+		[[ -z ${TZDATA}${CCODE:-} ]] && GEO_FAILED=1
+	elif [[ -n "${PRESET_LANGUAGE}" && -z "${PRESET_LOCALE}${PRESET_TIMEZONE}" ]]; then
+		GEO_FAILED=0
+		IFS='|' read -r TZDATA CCODE < <(geolocate)
+		[[ -n "${TZDATA}" && -f "/usr/share/zoneinfo/${TZDATA}" ]] ||
+			TZDATA=$(suggest_timezone_from_lang "${PRESET_LANGUAGE}")
+	else
+		GEO_FAILED=0
+	fi
+
+	# --- 2) Language: preselect from the detected country (Enter accepts).
+	if [[ -z "$PRESET_LANGUAGE" && $preset_unattended != 1 ]]; then
+		offer=$(suggest_lang_from_country "${CCODE:-}")
+		pre=1
+		case "${offer:-}" in
+		cs) pre=2 ;;
+		sk) pre=3 ;;
+		esac
+		if [[ -n "${offer}" ]]; then
+			echo -e "$(t 'Detected country: ')\x1B[92m${CCODE}\x1B[0m"
+			echo -e "$(t 'Suggested language: ')\x1B[92m$(lang_display "${offer}")\x1B[0m"
+		else
+			echo -e "$(t 'Location not detected. Choose a language.')"
+		fi
 		echo -e "$(t 'Choose a language:')\n"
 		response=
 		while [[ ! "${response}" =~ ^(1|2|3|en|cs|sk)$ ]]; do
 			i=1
 			for lang in "${lang_opts[@]}"; do
-				echo -e "  ${i}) $(lang_display "${lang}")"
+				if [[ ${i} == "${pre}" ]]; then
+					echo -e "  ${i}) $(lang_display "${lang}")  \x1B[92m[\x1B[0m$(t 'recommended')\x1B[92m]\x1B[0m"
+				else
+					echo -e "  ${i}) $(lang_display "${lang}")"
+				fi
 				((i++))
 			done
-			read -r -e -p "$(t 'Please enter your choice:')" response
+			# EOF (Ctrl-D) accepts the recommended choice instead of looping.
+			read -r -e -p "$(t 'Please enter your choice: [ %s ]:' "${pre}")" response || response="${pre}"
+			[[ -z "${response}" ]] && response="${pre}"
 		done
 		case "$response" in
 		1) FIRSTLOGIN_LANG=en ;;
@@ -618,42 +658,15 @@ set_timezone_and_locales() {
 		[[ "${PRESET_LANGUAGE}" =~ ^(en|cs|sk)$ ]] && FIRSTLOGIN_LANG="$PRESET_LANGUAGE"
 	fi
 
-	# --- 2) Geolocate, so locale/timezone (and an offered language) can
-	#        follow the physical location.
-	if [[ -z "${PRESET_LOCALE}${PRESET_TIMEZONE}" ]]; then
-		suggested=$(suggest_timezone_from_lang "${FIRSTLOGIN_LANG}")
-		IFS='|' read -r TZDATA CCODE < <(geolocate)
-		[[ -n "${TZDATA}" && -f "/usr/share/zoneinfo/${TZDATA}" ]] || TZDATA="${suggested}"
-		GEO_FAILED=0
-		[[ -z ${TZDATA}${CCODE:-} ]] && GEO_FAILED=1
-
-		# For CZ/SK offer the matching language before locking it in.
-		offer=$(suggest_lang_from_country "${CCODE:-}")
-		if [[ -n "${offer}" && "${offer}" != "${FIRSTLOGIN_LANG}" && $preset_unattended != 1 ]]; then
-			response=n
-			while [[ ! "${response}" =~ ^[YyNn]$ ]]; do
-				echo -e "\n$(t 'Based on your location, we suggest:')"
-				echo -e "  $(t 'Language: ')\x1B[92m$(lang_display "${offer}")\x1B[0m"
-				echo -e "  $(t 'Locale: ')\x1B[92m$(find_lang_locales "${offer}")\x1B[0m"
-				echo -e "  $(t 'Timezone: ')\x1B[92m${TZDATA}\x1B[0m"
-				echo ""
-				read -r -p "  $(t 'Use this language and region? [Y/n]')" response
-				response=${response:-Y}
-			done
-			[[ "${response}" =~ ^[Yy]$ ]] && FIRSTLOGIN_LANG="${offer}"
-		fi
-	else
-		GEO_FAILED=0
-		[[ -z "${PRESET_LOCALE:-}" && -z "${PRESET_TIMEZONE:-}" ]] &&
-			IFS='|' read -r TZDATA CCODE < <(geolocate)
-	fi
-
 	# --- 3) Locale for the selected language.
 	if [[ -z "$PRESET_LOCALE" ]]; then
 		LOCALES=$(find_lang_locales "${FIRSTLOGIN_LANG}")
 		[[ -z "${LOCALES}" && -n "${CCODE:-}" ]] && LOCALES=$(find_locales "${CCODE}" | head -1)
 		[[ -z "${LOCALES}" ]] && LOCALES=$(find_locales "" | head -1)
+	else
+		LOCALES="${PRESET_LOCALE}"
 	fi
+	[[ -n "${LOCALES}" ]] || return 1
 
 	# --- 4) Optional: pick a different locale, or skip locale generation.
 	if [[ -z "$PRESET_LOCALE" && $preset_unattended != 1 ]]; then
@@ -676,7 +689,9 @@ set_timezone_and_locales() {
 					echo -e "  ${i}) ${opt}"
 					((i++))
 				done
-				read -r -e -p "$(t 'Please enter your choice:')" response
+				# EOF (Ctrl-D) picks "Skip generating locales" instead of looping.
+				read -r -e -p "$(t 'Please enter your choice:')" response ||
+					response="${#locale_opts[@]}"
 				[[ "${response}" =~ ^[0-9]+$ ]] && ((response >= 1 && response <= ${#locale_opts[@]})) && break
 			done
 			LOCALES="${locale_opts[response - 1]}"
@@ -686,11 +701,20 @@ set_timezone_and_locales() {
 	[[ "${LOCALES}" == *"$(t 'Skip generating locales')"* ]] && return 0
 
 	# --- 5) Timezone: preset, geolocated, or manual (tzselect).
-	if [[ -z "$PRESET_TIMEZONE" ]]; then
-		TZDATA="${TZDATA:-$(suggest_timezone_from_lang "${FIRSTLOGIN_LANG}")}"
-		[[ -z "${TZDATA}" && $preset_unattended != 1 ]] && TZDATA=$(tzselect | tail -1)
+	if [[ -n "$PRESET_TIMEZONE" ]]; then
+		TZDATA="${PRESET_TIMEZONE}"
+	elif [[ -n "${TZDATA:-}" ]]; then
+		# Geolocation (or preset) beat the per-language suggestion.
+		:
+	else
+		TZDATA=$(suggest_timezone_from_lang "${FIRSTLOGIN_LANG}")
+		# tzselect prints the zone as the final line (older tzdata: TZ='Area/Zone').
+		[[ -z "${TZDATA}" && $preset_unattended != 1 ]] &&
+			TZDATA=$(tzselect 2>/dev/null | grep -v '^[[:space:]]*$' | tail -1 |
+				sed -E "s/^[[:space:]]*TZ='?//; s/'?[[:space:]]*$//")
 		echo ""
 	fi
+	[[ -n "${TZDATA}" && -f "/usr/share/zoneinfo/${TZDATA}" ]] || TZDATA=""
 
 	if [[ -n "${TZDATA}" && -f "/usr/share/zoneinfo/${TZDATA}" ]]; then
 		timedatectl set-timezone "${TZDATA}"

@@ -1,3 +1,10 @@
+# [1.9.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.8.0...v1.9.0) (2026-12-04)
+
+
+### Features
+
+* **image:** upgrade packages on first login ([e1ce741](https://github.com/majklovec/ctrlirl-armbian/commit/e1ce7413d4b77b4ae359b497bb50a145219f7c8a))
+
 # [1.8.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.7.0...v1.8.0) (2026-12-02)
 
 

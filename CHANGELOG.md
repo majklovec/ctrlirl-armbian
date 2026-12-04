@@ -1,3 +1,10 @@
+# [1.10.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.9.1...v1.10.0) (2026-12-04)
+
+
+### Features
+
+* **image:** reload udev and restart ctrlirl ([89f1fa0](https://github.com/majklovec/ctrlirl-armbian/commit/89f1fa051bb8cbd98459be0efdbd300d17d74920))
+
 ## [1.9.1](https://github.com/majklovec/ctrlirl-armbian/compare/v1.9.0...v1.9.1) (2026-12-04)
 
 

@@ -408,10 +408,12 @@ _firstlogin_load_translations() {
 }
 _firstlogin_load_translations "${FIRSTLOGIN_LANG}"
 
-# Switch the UI language and (re)load its translation file.
+# Switch the UI language, (re)load its translation file, and persist the
+# choice so other tools can pick it up later.
 set_language() {
 	FIRSTLOGIN_LANG="$1"
 	[[ "$FIRSTLOGIN_LANG" == en ]] || _firstlogin_load_translations "${FIRSTLOGIN_LANG}"
+	printf '%s\n' "${FIRSTLOGIN_LANG}" >/root/.language
 }
 
 geolocate() {

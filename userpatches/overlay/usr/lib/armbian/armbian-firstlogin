@@ -814,19 +814,6 @@ set_root_password_auto() {
 	return 1
 }
 
-disable_root_ssh_login() {
-	local _f="/etc/ssh/sshd_config"
-	[[ -f "${_f}" ]] || {
-		echo "WARNING: ${_f} not found" >&2
-		return 1
-	}
-	if grep -qE '^[[:blank:]]*PermitRootLogin' "${_f}"; then
-		sed -i -E 's|^[[:blank:]]*PermitRootLogin.*|PermitRootLogin no|' "${_f}"
-	else
-		printf '\n# Disabled by Armbian firstlogin\nPermitRootLogin no\n' >>"${_f}"
-	fi
-}
-
 configure_passwordless_sudo() {
 	if ! command -v sudo >/dev/null 2>&1; then
 		echo "WARNING: sudo not installed, skipping NOPASSWD configuration" >&2
@@ -1063,7 +1050,6 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 	# Root password is always set automatically (preset if provided, otherwise
 	# a freshly generated strong password). It is never asked interactively.
 	set_root_password_auto || exit 1
-	disable_root_ssh_login || exit 1
 	configure_passwordless_sudo || exit 1
 
 	# support status
@@ -1127,16 +1113,6 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 	fi
 	ssh-keygen -A >/dev/null 2>&1 && sync
 
-	_f="/etc/ssh/sshd_config"
-	if sed -E '/^[[:blank:]]*#[[:blank:]]*AcceptEnv[[:blank:]]+LANG/ s/^[[:blank:]]*#[[:blank:]]*//' "${_f}" >"${_f}.tmp"; then
-		atomic_write "${_f}.tmp" "${_f}" || exit 1
-	else
-		rm -f "${_f}.tmp"
-		exit 1
-	fi
-	# Restart ssh.service; on failure preserve /root/.not_logged_in_yet so
-	# firstlogin reruns for recovery. Applies the PermitRootLogin no change.
-	systemctl restart ssh.service || exit 1
 	FIRSTLOGIN_SUCCESS=1
 
 	# No display manager: just show the motd.

@@ -1,0 +1,19 @@
+# ctrlirl-firstboot.service
+#
+# One-shot service that runs first-boot setup (apt updates, udev reload,
+# ctrlirl restart). Disables itself after a successful run.
+
+[Unit]
+Description=CTRLIRL First-Boot Setup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ctrlirl-firstboot.sh
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -205,26 +205,60 @@ if [ -d /tmp/overlay ]; then
 	udevadm control --reload-rules && udevadm trigger
 
 	# Enable any custom systemd services shipped in overlay/etc/systemd/system/
-	# (excluding the eMMC-only installer service handled in section 10)
+	# (excluding the eMMC installer and first-boot setup, handled below)
 	if [ -d /tmp/overlay/etc/systemd/system ]; then
 		for unit in /tmp/overlay/etc/systemd/system/*.service; do
 			[ -e "$unit" ] || continue
 			unit_name=$(basename "$unit")
-			if [[ "$unit_name" != "ctrlirl-emmc-install.service" ]]; then
-				systemctl enable "$unit_name" 2>/dev/null || true
-			fi
+			case "$unit_name" in
+			ctrlirl-emmc-install.service | ctrlirl-firstboot.service) continue ;;
+			esac
+			systemctl enable "$unit_name" 2>/dev/null || true
 		done
 	fi
+
+	# Install the first-boot setup script (apt updates, udev reload, ctrlirl
+	# restart). It is enabled in section 9b so it runs once on first boot.
+	install -m 0755 /tmp/overlay/usr/local/sbin/ctrlirl-firstboot.sh \
+		/usr/local/sbin/ctrlirl-firstboot.sh
 fi
 
 # ============================================================
-# 9a. First-login console policy
+# 9a. First-login console policy + no root SSH login
 # ============================================================
 # Keep the tty1 wizard from taking the lock before SSH or serial setup.
 if systemctl is-enabled --quiet armbian-firstrun-gui.service; then
 	systemctl --no-reload disable armbian-firstrun-gui.service
 fi
 systemctl --no-reload mask armbian-firstrun-gui.service
+
+# Disable root SSH login at image build time so it is never exposed, even
+# before the first-login wizard runs.
+SSHD_CONFIG=/etc/ssh/sshd_config
+if [[ -f "${SSHD_CONFIG}" ]]; then
+	if grep -qE '^[[:blank:]]*PermitRootLogin' "${SSHD_CONFIG}"; then
+		sed -i -E 's|^[[:blank:]]*PermitRootLogin.*|PermitRootLogin no|' "${SSHD_CONFIG}"
+	else
+		printf '\n# Disabled by ctrlirl customize-image\nPermitRootLogin no\n' >>"${SSHD_CONFIG}"
+	fi
+else
+	echo "WARNING: ${SSHD_CONFIG} not found; PermitRootLogin not disabled." >&2
+fi
+
+# Uncomment AcceptEnv LANG so locale env forwarding works out of the box.
+if [[ -f "${SSHD_CONFIG}" ]]; then
+	sed -i -E '/^[[:blank:]]*#[[:blank:]]*AcceptEnv[[:blank:]]+LANG/ s/^[[:blank:]]*#[[:blank:]]*//' "${SSHD_CONFIG}"
+fi
+
+# ============================================================
+# 9b. First-boot setup service
+# ============================================================
+# Runs apt updates, reloads udev rules and restarts ctrlirl on first boot;
+# the script disables the unit after it completes (no ConditionFirstBoot /
+# machine-id games needed).
+if [[ -x /usr/local/sbin/ctrlirl-firstboot.sh ]]; then
+	systemctl enable ctrlirl-firstboot.service 2>/dev/null || true
+fi
 
 # ============================================================
 # 10. eMMC-only: first-boot auto-installer

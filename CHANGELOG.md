@@ -1,3 +1,10 @@
+# [1.13.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.12.0...v1.13.0) (2026-12-05)
+
+
+### Features
+
+* **firstlogin:** skip locale generation for English (C.UTF-8) ([197f313](https://github.com/majklovec/ctrlirl-armbian/commit/197f31385be76fb68c86a9670373bd59eb4cb5d5))
+
 # [1.12.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.11.0...v1.12.0) (2026-12-05)
 
 

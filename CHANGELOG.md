@@ -1,3 +1,10 @@
+# [1.11.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.10.0...v1.11.0) (2026-12-04)
+
+
+### Features
+
+* **firstlogin:** geolocate before prompts ([0c1e918](https://github.com/majklovec/ctrlirl-armbian/commit/0c1e9183e4135ef7211d7e99d3e518a38f93856e))
+
 # [1.10.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.9.1...v1.10.0) (2026-12-04)
 
 

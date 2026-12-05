@@ -1,3 +1,10 @@
+# [1.14.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.13.0...v1.14.0) (2026-12-05)
+
+
+### Features
+
+* **firstlogin:** persist chosen language to /root/.language ([15ff3c5](https://github.com/majklovec/ctrlirl-armbian/commit/15ff3c5b7ae8f2fdf24f45f04f0b749bf53b2fa4))
+
 # [1.13.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.12.0...v1.13.0) (2026-12-05)
 
 

@@ -554,33 +554,39 @@ set_timezone_and_locales() {
 		[[ " ${LANG_ORDER[*]} " == *" ${PRESET_LANGUAGE} "* ]] && set_language "$PRESET_LANGUAGE"
 	fi
 
-	# --- 3) Locale for the selected language.
-	if [[ -z "$PRESET_LOCALE" ]]; then
-		LOCALES=$(find_lang_locales "${FIRSTLOGIN_LANG}")
-		[[ -z "${LOCALES}" && -n "${CCODE:-}" ]] && LOCALES=$(find_locales "${CCODE}" | head -1)
-		[[ -z "${LOCALES}" ]] && LOCALES=$(find_locales "" | head -1)
+	# English needs no generated locale: C.UTF-8 is built in, so skip the
+	# locale picker and generation entirely (unless one was preset explicitly).
+	if [[ "$FIRSTLOGIN_LANG" == en && -z "$PRESET_LOCALE" ]]; then
+		LOCALES="C.UTF-8"
 	else
-		LOCALES="${PRESET_LOCALE}"
-	fi
-	[[ -n "${LOCALES}" ]] || return 1
+		# --- 3) Locale for the selected language.
+		if [[ -z "$PRESET_LOCALE" ]]; then
+			LOCALES=$(find_lang_locales "${FIRSTLOGIN_LANG}")
+			[[ -z "${LOCALES}" && -n "${CCODE:-}" ]] && LOCALES=$(find_locales "${CCODE}" | head -1)
+			[[ -z "${LOCALES}" ]] && LOCALES=$(find_locales "" | head -1)
+		else
+			LOCALES="${PRESET_LOCALE}"
+		fi
+		[[ -n "${LOCALES}" ]] || return 1
 
-	# --- 4) Optional: pick a different locale, or skip locale generation.
-	if [[ -z "$PRESET_LOCALE" && $preset_unattended != 1 ]]; then
-		local -a locale_opts
-		mapfile -t locale_opts < <(find_lang_locales "${FIRSTLOGIN_LANG}")
-		[[ ${#locale_opts[@]} -eq 0 ]] && mapfile -t locale_opts < <(find_locales "")
-		if [[ ${#locale_opts[@]} -gt 1 ]]; then
-			locale_opts+=("$(t 'Skip generating locales')")
-			local prompt_locale
-			if [[ -n "${CCODE:-}" ]]; then
-				prompt_locale="$(t 'At your location, more locales are possible:')"
-			elif [[ ${GEO_FAILED} == 1 ]]; then
-				prompt_locale="$(t 'Location not detected. Choose a locale:')"
-			else
-				prompt_locale="$(t 'Choose a locale:')"
+		# --- 4) Optional: pick a different locale, or skip locale generation.
+		if [[ -z "$PRESET_LOCALE" && $preset_unattended != 1 ]]; then
+			local -a locale_opts
+			mapfile -t locale_opts < <(find_lang_locales "${FIRSTLOGIN_LANG}")
+			[[ ${#locale_opts[@]} -eq 0 ]] && mapfile -t locale_opts < <(find_locales "")
+			if [[ ${#locale_opts[@]} -gt 1 ]]; then
+				locale_opts+=("$(t 'Skip generating locales')")
+				local prompt_locale
+				if [[ -n "${CCODE:-}" ]]; then
+					prompt_locale="$(t 'At your location, more locales are possible:')"
+				elif [[ ${GEO_FAILED} == 1 ]]; then
+					prompt_locale="$(t 'Location not detected. Choose a locale:')"
+				else
+					prompt_locale="$(t 'Choose a locale:')"
+				fi
+				rtui_select "${prompt_locale}" response "${locale_opts[@]}"
+				LOCALES="${response}"
 			fi
-			rtui_select "${prompt_locale}" response "${locale_opts[@]}"
-			LOCALES="${response}"
 		fi
 	fi
 
@@ -614,6 +620,11 @@ set_timezone_and_locales() {
 	else
 		rm -f "${_f}.tmp"
 		return 1
+	fi
+
+	# C.UTF-8 is built in — nothing to generate, don't touch locale.gen.
+	if [[ "${LOCALES}" == "C.UTF-8" ]]; then
+		return 0
 	fi
 
 	_f="/etc/locale.gen"

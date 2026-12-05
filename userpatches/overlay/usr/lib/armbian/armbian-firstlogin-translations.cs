@@ -6,6 +6,7 @@
 # English name: Czech
 # Country: CZ
 # Timezone: Europe/Prague
+# Order: 1
 # Escapes decoded by the loader: \\ -> backslash, \n -> newline, \e -> ESC.
 (also saved to /root/.root-password, mode 600)	(uloženo také do /root/.root-password, práva 600)
 (edge kernel branch)	 (edge větev jádra)

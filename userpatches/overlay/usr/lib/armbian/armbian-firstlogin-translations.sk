@@ -5,6 +5,7 @@
 # Name: slovenčina
 # English name: Slovak
 # Country: SK
+# Order: 2
 # Timezone: Europe/Bratislava
 # Escapes decoded by the loader: \\ -> backslash, \n -> newline, \e -> ESC.
 (also saved to /root/.root-password, mode 600)	(uložené tiež do /root/.root-password, práva 600)

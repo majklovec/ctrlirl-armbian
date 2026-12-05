@@ -1,3 +1,10 @@
+# [1.15.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.14.0...v1.15.0) (2026-12-05)
+
+
+### Features
+
+* **ssh:** move root SSH and firstboot setup to image build time ([66e4875](https://github.com/majklovec/ctrlirl-armbian/commit/66e4875dc611df1c98ad31f7e53b9f72fb71a737))
+
 # [1.14.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.13.0...v1.14.0) (2026-12-05)
 
 

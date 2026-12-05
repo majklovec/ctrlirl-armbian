@@ -1,3 +1,10 @@
+# [1.12.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.11.0...v1.12.0) (2026-12-05)
+
+
+### Features
+
+* **firstlogin:** add interactive rtui_select and language sort order ([ebffafc](https://github.com/majklovec/ctrlirl-armbian/commit/ebffafc412d865a96424aef5a758e0016b84c11b))
+
 # [1.11.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.10.0...v1.11.0) (2026-12-04)
 
 

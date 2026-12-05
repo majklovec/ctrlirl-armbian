@@ -15,6 +15,22 @@
 . /etc/armbian-release
 . /usr/lib/armbian/armbian-common
 
+#---- console colors -------------------------------------------------------------
+# Plain colors (no "setaf" capability required); reset with $C_0.
+if [[ -t 1 ]]; then
+	C_0=$'\e[0m'
+	C_BOLD=$'\e[1m'
+	C_DIM=$'\e[2m'
+	C_RED=$'\e[0;31m'
+	C_GREEN=$'\e[0;92m'
+	C_YELLOW=$'\e[0;93m'
+	C_BLUE=$'\e[0;94m'
+	C_CYAN=$'\e[0;96m'
+	C_WHITE=$'\e[1;97m'
+else
+	C_0='' C_BOLD='' C_DIM='' C_RED='' C_GREEN='' C_YELLOW='' C_BLUE='' C_CYAN='' C_WHITE=''
+fi
+
 FIRSTLOGIN_SUCCESS=0
 _firstlogin_cleanup() {
 	if [ "$FIRSTLOGIN_SUCCESS" = "1" ]; then
@@ -26,10 +42,10 @@ trap _firstlogin_cleanup EXIT
 trap '_firstlogin_cleanup; exit' HUP INT TERM
 
 check_abort() {
-	echo -e "\n$(t 'Disabling user account creation procedure')\n"
+	echo -e "\n${C_YELLOW}$(t 'Disabling user account creation procedure')${C_0}\n"
 	FIRSTLOGIN_SUCCESS=1
 	if [[ ${USER_SHELL} == zsh ]]; then
-		printf "\n$(t 'You selected %s as your default shell. If you want to use it right away, please logout and login! ' "\e[0;91mZSH\x1B[0m") \n\n"
+		printf "\n$(t 'You selected %s as your default shell. If you want to use it right away, please logout and login! ' "${C_RED}ZSH${C_0}") \n\n"
 	fi
 	trap - INT
 	exit 0
@@ -123,14 +139,14 @@ get_local_ip_addr() {
 		local_device_ip=$(ip -4 addr show scope global | grep inet | awk '{print $2}' | cut -d/ -f1 | awk '{$1=$1}1' FS='\n' OFS=',' RS=)
 
 		if [[ -z "$local_device_ip" ]] && [[ $ip_wait_seconds_counter -gt 0 ]]; then
-			retry_message="\e[1m\e[97m$(t 'Waiting for local connection!')\x1B[0m $(t 'Retrying... (%s)' "${ip_wait_seconds_counter}")"
+			retry_message="${C_WHITE}$(t 'Waiting for local connection!')${C_0} $(t 'Retrying... (%s)' "${ip_wait_seconds_counter}")"
 		elif [[ -n "$local_device_ip" ]]; then
 			retry_message=""
 		else
-			retry_message="\e[1m\e[31m$(t 'Network connection timeout!')\x1B[0m"
+			retry_message="${C_BOLD}${C_RED}$(t 'Network connection timeout!')${C_0}"
 		fi
 
-		echo -e "\e[1A\e[K$(t 'IP address: ')\x1B[92m${local_device_ip}\x1B[0m ${retry_message}"
+		echo -e "\e[1A\e[K$(t 'IP address: ')${C_GREEN}${local_device_ip}${C_0} ${retry_message}"
 
 		if [[ -z "$local_device_ip" ]]; then
 			sleep 1
@@ -176,9 +192,9 @@ set_shell() {
 		while :; do
 			while [[ ! "${reply}" =~ ^(1|2)$ ]]; do
 				i=1
-				echo -e "\n$(t 'Choose default system command shell:')\n"
+				echo -e "\n${C_BOLD}$(t 'Choose default system command shell:')${C_0}\n"
 				for o in "${optionsAudits[@]}"; do
-					echo "$i) $o"
+					echo "  ${C_GREEN}${i})${C_0} $o"
 					((i++)) || true
 				done
 				if [[ -z $PRESET_USER_SHELL && $preset_unattended != 1 ]]; then
@@ -208,7 +224,7 @@ set_shell() {
 				;;
 			esac
 		done
-		echo -e "\nShell: \x1B[92m${USER_SHELL^^}\x1B[0m"
+		echo -e "\n$(t 'Shell:') ${C_GREEN}${USER_SHELL^^}${C_0}"
 	fi
 
 	SHELL_PATH=$(grep "/$USER_SHELL$" /etc/shells | tail -1)
@@ -245,261 +261,90 @@ find_locales() {
 t() {
 	local key="$1"
 	shift
-	local trans
-	case "${FIRSTLOGIN_LANG:-en}" in
-	cs) trans="${T_CS[$key]:-$key}" ;;
-	sk) trans="${T_SK[$key]:-$key}" ;;
-	*) trans="$key" ;;
-	esac
 	# The translation (or the English key) is used as a printf format, so
 	# %s placeholders are filled by the arguments and \n / \e are expanded.
-	printf "${trans}" "$@"
+	printf "${T[$key]:-$key}" "$@"
 }
 
 FIRSTLOGIN_LANG="en"
 
-declare -A T_CS=(
-	["(edge kernel branch)"]=" (edge větev jádra)"
-	["(unsupported userspace)"]=" (nepodporovaný userspace)"
-	["(looking for a dedicated maintainer)"]=" (hledá se dedikovaný správce)"
-	["Connect to Wi-Fi SSID: %s"]="Připojte se k Wi-Fi SSID: %s"
-	["Create user (%s) password:"]="Heslo pro uživatele (%s): "
-	["Creating a new user account. Press <Ctrl-C> to abort."]="Vytvářím nový uživatelský účet. Stiskněte <Ctrl-C> pro zrušení."
-	["Documentation: %s | Community support: %s\n"]="Dokumentace: %s | Komunitní podpora: %s\n"
-	["Generating locales: "]="Generuji lokály: "
-	["IP address: "]="IP adresa: "
-	["If you are not here to report issues or just test it, %s"]="Pokud jste zde nepřišli hlásit problémy, nebo se jen podívat, %s"
-	["It may include unfinished features or unstable components.\n"]="Může obsahovat nedodělané funkce nebo nestabilní komponenty.\n"
-	["Keyboard: "]="Klávesnice: "
-	["Language: "]="Jazyk: "
-	["Locale: "]="Lokál: "
-	["Location not detected. Choose a locale:"]="Poloha nebyla rozpoznána. Zvolte lokál:"
-	["Or continue with CLI setup below...\n"]="Nebo pokračujte v nastavení v příkazové řádce níže...\n"
-	["Please provide your real name: "]="Zadejte své skutečné jméno: "
-	["Regenerating SSH host keys lost to power failure..."]="Regeneruji SSH hostitelské klíče ztracené při výpadku napájení..."
-	["Root shell: "]="Root shell: "
-	["Support status: %s"]="Stav podpory: %s"
-	["Timezone: "]="Časové pásmo: "
-	["Detected country: "]="Zjištěná země: "
-	["Current hostname: "]="Aktuální hostname: "
-	["New hostname [ %s ]: "]="Nový hostname [ %s ]: "
-	["Hostname set to: "]="Hostname nastaveno na: "
-	["Invalid hostname: %s "]="Neplatný hostname: %s "
-	["Hostname: "]="Hostname: "
-	["Use this language and region? [Y/n]"]="Použít tento jazyk a oblast? [A/n]"
-	["Warning: "]="Varování: "
-	["Warning: a reboot is needed to finish resizing the filesystem"]="Varování: pro dokončení změny velikosti souborového systému je nutný restart."
-	["Weak password, %s!"]="Slabé heslo: %s !"
-	["Web configuration available!"]="Webové nastavení je k dispozici!"
-	["Welcome to %s! "]="Vítejte na %s! "
-	["You selected %s as your default shell. If you want to use it right away, please logout and login! \n\n"]="Vybrali jste %s jako výchozí shell. Pokud ho chcete používat okamžitě, odhlaste se a znovu se přihlaste! \n\n"
-	["another console"]="jiné konzoli"
-	["please do not use this image in production."]="tento obraz nepoužívejte v produkci."
+#---- i18n registry ------------------------------------------------------------
+# Languages are discovered automatically: every readable file matching
+# armbian-firstlogin-translations.<lang> in this directory adds a language.
+# Each file carries optional metadata as comment lines:
+#   # Language: xx        ISO 639-1 code (defaults to the filename suffix)
+#   # Name: ...           native display name
+#   # English name: ...   display name shown when the UI is in another language
+#   # Country: CZ,SK      suggested when geolocation detects this country
+#   # Timezone: ...       default timezone suggestion for this language
+declare -A LANG_NAME=()      # lang -> native display name
+declare -A LANG_NAME_EN=()   # lang -> display name in a non-native UI
+declare -A LANG_COUNTRY=()   # lang -> suggested country codes (space separated)
+declare -A LANG_TIMEZONE=()  # lang -> default timezone
+LANG_ORDER=(en)              # menu order; "en" is built in and always first
 
-	["Welcome to %s!"]="Vítejte v %s! "
-	["Documentation:"]="Dokumentace:"
-	["Community support:"]="Komunitní podpora:"
-	["Press Enter to start the first login setup on this console."]="Stiskněte Enter pro spuštění nastavení prvního přihlášení na této konzoli."
-	["First login setup is already running on %s."]="První přihlášení už běží na %s."
-	["Waiting for system to finish booting ..."]="Čekání na dokončení spuštění systému ..."
-	["Waiting for network startup to complete..."]="Čekání na dokončení spuštění sítě..."
-	["Waiting for local connection!"]="Čekání na lokální připojení!"
-	["Network connection timeout!"]="Časový limit sítě vypršel!"
-	["Retrying... (%s)"]="Zkouším znovu... (%s)"
-	["IP address:"]="Adresa IP:"
-	["Web Configuration Available!"]="Webová konfigurace je k dispozici!"
-	["Connect to Wi-Fi SSID:"]="Připojte se k Wi-Fi síti SSID:"
-	["Then open %s in your browser"]="Pak v prohlížeči otevřete %s"
-	["Or continue with CLI setup below..."]="Nebo pokračujte níže v nastavení z příkazového řádku...\n"
-	["Detecting location ..."]="Zjišťuji vaši polohu ..."
-	["Detected timezone:"]="Zjištěná časová zóna:"
-	["Detected country:"]="Zjištěná země:"
-	["Language and region"]="Jazyk a region"
-	["First let us set your language, locale and timezone."]="Nejdřív nastavíme jazyk, region a časovou zónu."
-	["Based on your location, we suggest:"]="Vzhledem k vaší poloze navrhujeme:"
-	["Language:"]="Jazyk:"
-	["Locale:"]="Region (locale):"
-	["Timezone:"]="Časová zóna:"
-	["Location not detected."]="Polohu se nepodařilo zjistit."
-	["Use this language and region?"]="Použít tento jazyk a region?"
-	["Change settings"]="Změnit nastavení"
-	["Skip generating locales"]="Přeskočit generování jazykových balíčků"
-	["At your location, more locales are possible:"]="Pro vaši polohu je k dispozici více regionů:"
-	["Choose a locale:"]="Vyberte region:"
-	["Choose a language:"]="Vyberte jazyk:"
-	["Please enter your choice:"]="Zadejte svou volbu: "
-	["Generating locales:"]="Generuji jazykové balíčky: "
-	["Keyboard layout and variant, ? for a list [ %s ]:"]="Rozložení klávesnice a varianta, ? pro seznam [ %s ]:"
-	["Unknown layout or variant: %s"]="Neznámé rozložení nebo varianta: %s"
-	["Keyboard:"]="Klávesnice: "
-	["Warning: setupcon failed. The console keymap applies after the next boot."]="Varování: setupcon se nezdařil. Rozložení klávesnice se projeví po dalším spuštění systému."
-	["Root password set from preset."]="Heslo uživatele root bylo nastaveno z předvolby."
-	["Generated root password:"]="Vygenerované heslo root:"
-	["(also saved to /root/.root-password, mode 600)"]="(uloženo také do /root/.root-password, práva 600)"
-	["Sudo:"]="Sudo: "
-	["passwordless for sudo group"]="bez hesla pro skupinu sudo"
-	["Root shell:"]="Root shell: "
-	["no login (nologin)"]="bez přístupu (nologin)"
-	["Choose default system command shell:"]="Vyberte výchozí systémovou shell:"
-	["Shell:"]="Shell: "
-	["Creating a new user account. Press <Ctrl-C> to abort"]="Vytvářím nový uživatelský účet. Stiskněte <Ctrl-C> pro zrušení"
-	["Please provide a username (eg. your first name):"]="Zadejte uživatelské jméno (např. vaše křestní jméno): "
-	["Error"]="Chyba"
-	["illegal characters in username"]="zakázané znaky v uživatelském jméně"
-	["Username %s already exists on the system."]="Uživatelské jméno %s již v systému existuje."
-	["Detected existing user %s from previous setup, reusing."]="Zjištěn existující uživatel %s z předchozího nastavení, bude znovu využit."
-	[" password:"]=" heslo:"
-	["Repeat user (%s) password:"]="Opakovat heslo uživatele (%s): "
-	["Weak password, %s ... !"]="Slabé heslo: %s !"
-	["Please provide your real name:"]="Zadejte své skutečné jméno: "
-	["Dear %s, your account %s has been created and is sudo enabled."]="Drazý %s, váš účet %s byl vytvořen a má povolený přístup sudo."
-	["Please use this account for your daily work from now on."]="Pro každodenní práci prosím od nynějška použijte tento účet.\n"
-	["Repaired missing home directory for %s."]="Opravena chybějící domovská složka pro %s."
-	["Rejected - \e[0;31mpasswords do not match.\x1B[0m Try again [%s]."]="Zamítnuto - hesla se neshodují. Zkuste to znovu [%s]."
-	["You selected %s as your default shell. If you want to use it right away, please logout and login! "]="Vybrali jste %s jako výchozí shell. Pokud ho chcete používat okamžitě, odhlaste se a znovu se přihlaste! \n\n"
-	["Disabling user account creation procedure"]="Ukončuji proces vytváření uživatelského účtu"
-	["Support status:"]="Stav podpory: "
-	["community support"]="komunitní podpora"
-	[" (edge kernel branch)"]=" (edge větev jádra)"
-	[" (unsupported userspace)"]=" (nepodporovaný userspace)"
-	[" (looking for a dedicated maintainer)"]=" (bez dedikovaného správce)"
-	["Developer Preview Build"]="Developer Preview Build"
-	["This Armbian image was generated automatically for development and testing purpose."]="Tento Armbian obraz byl automaticky vygenerován pro vývojové a testovací účely."
-	["It may include unfinished features or unstable components."]="Může obsahovat nedokonalé nebo nestabilní komponenty."
-	["If you are not here to report issues or just test it, %s please do not use this image in production."]="Pokud jste zde nepřišli hlásit problémy nebo se jen podívat, %s tento obraz nepoužívejte v produkci."
-	["Expect things to change — or even break — as improvements are made."]="Očekávejte, že se věci budou měnit — nebo i přestávat fungovat — s postupnými vylepšeními."
-	["WARNING: a reboot is needed to finish resizing the filesystem"]="POZOR: pro dokončení změny velikosti souborového systému je nutný restart."
-	["Please reboot the system now"]="Prosím, restartujte systém nyní"
-	["User creation failed. Retrying on next login."]="Vytvoření uživatele selhalo. Zkuste to znovu při dalším přihlášení."
-	["Location not detected. Choose a language."]="Polohu se nepodařilo zjistit. Vyberte jazyk."
-	["Suggested language: "]="Doporučený jazyk: "
-	["Please enter your choice: [ %s ]:"]="Zadejte svou volbu: [ %s ]: "
-	["recommended"]="doporučeno"
-)
+_firstlogin_lang_file() { echo "/usr/lib/armbian/armbian-firstlogin-translations.$1"; }
 
-declare -A T_SK=(
-	["(edge kernel branch)"]=" (edge vetva jadra)"
-	["(unsupported userspace)"]=" (nepodporovaný userspace)"
-	["(looking for a dedicated maintainer)"]=" (hľadá sa dedikovaný správca)"
-	["Connect to Wi-Fi SSID: %s"]="Pripojte sa k Wi-Fi SSID: %s"
-	["Create user (%s) password:"]="Heslo pre používateľa (%s): "
-	["Creating a new user account. Press <Ctrl-C> to abort."]="Vytváram nové používateľské konto. Stlačte <Ctrl-C> pre zrušenie."
-	["Documentation: %s | Community support: %s\n"]="Dokumentácia: %s | Komunitná podpora: %s\n"
-	["Generating locales: "]="Generujem lokály: "
-	["IP address: "]="IP adresa: "
-	["If you are not here to report issues or just test it, %s"]="Ak nie ste tu na hlásenie problémov ani len na testovanie, %s"
-	["It may include unfinished features or unstable components.\n"]="Môže obsahovať nedokončené funkcie alebo nestabilné komponenty.\n"
-	["Keyboard: "]="Klávesnica: "
-	["Language: "]="Jazyk: "
-	["Locale: "]="Lokál: "
-	["Location not detected. Choose a locale:"]="Poloha nebola rozpoznaná. Zvoľte lokál:"
-	["Or continue with CLI setup below...\n"]="Alebo pokračujte v nastavení v príkazovej riadke nižšie...\n"
-	["Please provide your real name: "]="Zadajte svoje skutočné meno: "
-	["Regenerating SSH host keys lost to power failure..."]="Regenerujem SSH hostiteľské kľúče stratené pri výpadku napájania..."
-	["Root shell: "]="Root shell: "
-	["Support status: %s"]="Stav podpory: %s"
-	["Timezone: "]="Časové pásmo: "
-	["Use this language and region? [Y/n]"]="Použiť jazyk a región? [Á/n]"
-	["Warning: "]="Varovanie: "
-	["Warning: a reboot is needed to finish resizing the filesystem"]="Varovanie: na dokončenie zmeny veľkosti súborového systému je potrebný reštart."
-	["Weak password, %s!"]="Slabé heslo: %s !"
-	["Web configuration available!"]="Webové nastavenie je k dispozícii!"
-	["Welcome to %s! "]="Vitajte na %s! "
-	["You selected %s as your default shell. If you want to use it right away, please logout and login! \n\n"]="Vybrali ste %s ako výchozí shell. Ak ho chcete použiť hneď, odhláste sa a prihláste sa znova! \n\n"
-	["another console"]="inej konzoli"
-	["please do not use this image in production."]="tento obraz nepoužívajte v produkcii."
+# Parse one translation file's metadata header into the registries.
+_firstlogin_read_meta() {
+	local lang="$1" line
+	while IFS= read -r line; do
+		case "${line}" in
+		'# Language:'*) lang=$(awk '{print $3}' <<<"${line}") ;;
+		'# Name:'*) LANG_NAME[$lang]="${line#\# Name:}" ;;
+		'# English name:'*) LANG_NAME_EN[$lang]="${line#\# English name:}" ;;
+		'# Country:'*) LANG_COUNTRY[$lang]=$(tr ',' ' ' <<<"${line#\# Country:}" | xargs) ;;
+		'# Timezone:'*) LANG_TIMEZONE[$lang]=$(awk '{print $3}' <<<"${line}") ;;
+		esac
+	done < <(sed -n '/^[^#]/q;p' "$(_firstlogin_lang_file "${lang}")")
+}
 
-	["Welcome to %s!"]="Vitajte v %s! "
-	["Documentation:"]="Dokumentácia:"
-	["Community support:"]="Komunitná podpora:"
-	["Press Enter to start the first login setup on this console."]="Stlačte Enter pre spustenie nastavenia prvého prihlásenia na tejto konzole."
-	["First login setup is already running on %s."]="Prvé prihlásenie už beží na %s."
-	["Waiting for system to finish booting ..."]="Čakám na dokončenie spúšťania systému ..."
-	["Waiting for network startup to complete..."]="Čakám na dokončenie spúšťania siete..."
-	["Waiting for local connection!"]="Čakám na lokálne pripojenie!"
-	["Network connection timeout!"]="Časový limit siete vypršal!"
-	["Retrying... (%s)"]="Skúšam znova... (%s)"
-	["IP address:"]="Adresa IP:"
-	["Web Configuration Available!"]="Webová konfigurácia je k dispozícii!"
-	["Connect to Wi-Fi SSID:"]="Pripojte sa k Wi-Fi sieti SSID:"
-	["Then open %s in your browser"]="Potom to otvorte vo svojom prehliadači %s"
-	["Or continue with CLI setup below..."]="Alebo pokračujte nižšie v nastavení z príkazového riadka...\n"
-	["Detecting location ..."]="Zisťujem vašu polohu ..."
-	["Detected timezone:"]="Zistená časová zóna:"
-	["Detected country:"]="Zistená krajina:"
-	["Language and region"]="Jazyk a región"
-	["First let us set your language, locale and timezone."]="Najprv nastavíme jazyk, región a časovú zónu."
-	["Based on your location, we suggest:"]="Vzhľadom na vašu polohu navrhujeme:"
-	["Language:"]="Jazyk:"
-	["Locale:"]="Región (locale):"
-	["Timezone:"]="Časová zóna:"
-	["Detected country: "]="Zistená krajina: "
-	["Current hostname: "]="Aktuálny hostiteľ: "
-	["New hostname [ %s ]: "]="Nový hostiteľ [ %s ]: "
-	["Hostname set to: "]="Hostiteľ nastavený na: "
-	["Invalid hostname: %s "]="Neplatný hostiteľ: %s "
-	["Hostname: "]="Hostiteľ: "
-	["Location not detected."]="Polohu sa nepodarilo zistiť."
-	["Use this language and region?"]="Použiť tento jazyk a región?"
-	["Change settings"]="Zmeniť nastavenie"
-	["Skip generating locales"]="Preskočiť generovanie jazykových balíkov"
-	["At your location, more locales are possible:"]="Pre vašu polohu je k dispozícii viac regiónov:"
-	["Choose a locale:"]="Vyberte región:"
-	["Choose a language:"]="Vyberte jazyk:"
-	["Please enter your choice:"]="Zadajte svoju voľbu: "
-	["Generating locales:"]="Generujem jazykové balíky: "
-	["Keyboard layout and variant, ? for a list [ %s ]:"]="Rozloženie klávesnice a varianta, ? pre zoznam [ %s ]:"
-	["Unknown layout or variant: %s"]="Neznáme rozloženie alebo varianta: %s"
-	["Keyboard:"]="Klávesnica: "
-	["Warning: setupcon failed. The console keymap applies after the next boot."]="Varovanie: setupcon zlyhal. Rozloženie klávesnice sa prejaví po ďalšom spustení systému."
-	["Root password set from preset."]="Heslo používateľa root bolo nastavené z predvolby."
-	["Generated root password:"]="Vygenerované heslo root:"
-	["(also saved to /root/.root-password, mode 600)"]="(uložené tiež do /root/.root-password, práva 600)"
-	["Sudo:"]="Sudo: "
-	["passwordless for sudo group"]="bez hesla pre skupinu sudo"
-	["Root shell:"]="Root shell: "
-	["no login (nologin)"]="bez prístupu (nologin)"
-	["Choose default system command shell:"]="Vyberte výchozí systémový shell:"
-	["Shell:"]="Shell: "
-	["Creating a new user account. Press <Ctrl-C> to abort"]="Vytváram nové používateľské konto. Stlačte <Ctrl-C> pre zrušenie"
-	["Please provide a username (eg. your first name):"]="Zadajte používateľské meno (napr. vaše krstné meno): "
-	["Error"]="Chyba"
-	["illegal characters in username"]="zakázané znaky v používateľskom mene"
-	["Username %s already exists on the system."]="Používateľské meno %s už v systéme existuje."
-	["Detected existing user %s from previous setup, reusing."]="Zistený existujúci používateľ %s z predchádzajúceho nastavenia, bude znovu použitý."
-	[" password:"]=" heslo:"
-	["Repeat user (%s) password:"]="Opakovať heslo používateľa (%s): "
-	["Weak password, %s ... !"]="Slabé heslo: %s !"
-	["Please provide your real name:"]="Zadajte svoje skutočné meno: "
-	["Dear %s, your account %s has been created and is sudo enabled."]="Drahý %s, váš účet %s bol vytvorený a má povolený prístup sudo."
-	["Please use this account for your daily work from now on."]="Na každodennú prácu prosím odteraz používajte tento účet.\n"
-	["Repaired missing home directory for %s."]="Opravený chýbajúci domovský adresár pre %s."
-	["Rejected - \e[0;31mpasswords do not match.\x1B[0m Try again [%s]."]="Zamietnuté - heslá sa nezhodujú. Skúste to znova [%s]."
-	["You selected %s as your default shell. If you want to use it right away, please logout and login! "]="Vybrali ste %s ako výchozí shell. Ak ho chcete použiť hneď, odhláste sa a prihláste sa znova! \n\n"
-	["Disabling user account creation procedure"]="Ukončujem proces vytvárania používateľského účtu"
-	["Support status:"]="Stav podpory: "
-	["community support"]="komunitná podpora"
-	[" (edge kernel branch)"]=" (edge vetva jadra)"
-	[" (unsupported userspace)"]=" (nepodporovaný userspace)"
-	[" (looking for a dedicated maintainer)"]=" (bez dedikovaného správcu)"
-	["Developer Preview Build"]="Developer Preview Build"
-	["This Armbian image was generated automatically for development and testing purpose."]="Tento Armbian obraz bol automaticky vygenerovaný na vývojové a testovacie účely."
-	["It may include unfinished features or unstable components."]="Môže obsahovať nedokončené alebo nestabilné komponenty."
-	["If you are not here to report issues or just test it, %s please do not use this image in production."]="Ak nie ste tu na hlásenie problémov alebo len na testovanie, %s tento obraz nepoužívajte v produkcii."
-	["Expect things to change — or even break — as improvements are made."]="Očakávajte, že sa veci budú meniť — alebo aj prestanú fungovať — s postupným zlepšovaním."
-	["WARNING: a reboot is needed to finish resizing the filesystem"]="POZOR: na dokončenie zmeny veľkosti súborového systému je potrebný reštart."
-	["Please reboot the system now"]="Prosím, reštartujte systém teraz"
-	["User creation failed. Retrying on next login."]="Vytvorenie používateľa zlyhalo. Skúste to znova pri ďalšom prihlásení."
-	["Location not detected. Choose a language."]="Polohu sa nepodarilo zistiť. Vyberte jazyk."
-	["Suggested language: "]="Odporúčaný jazyk: "
-	["Please enter your choice: [ %s ]:"]="Zadajte svoju voľbu: [ %s ]: "
-	["recommended"]="odporúčané"
-)
+_firstlogin_init_languages() {
+	local _f base
+	LANG_NAME[en]="English"
+	LANG_NAME_EN[en]="English"
+	# shellcheck disable=SC2207
+	mapfile -t _files < <(compgen -G "$(_firstlogin_lang_file '*')" 2>/dev/null | sort)
+	for _f in "${_files[@]}"; do
+		base="${_f##*.}"
+		# The "# Language:" header (if present) wins over the filename suffix.
+		_firstlogin_read_meta "${base}"
+		[[ -n "${LANG_NAME[$base]:-}" ]] || LANG_NAME[$base]="${base^^}"
+		LANG_NAME_EN[$base]="${LANG_NAME_EN[$base]:-${LANG_NAME[$base]}}"
+		[[ " ${LANG_ORDER[*]} " == *" ${base} "* ]] || LANG_ORDER+=("${base}")
+	done
+}
+_firstlogin_init_languages
+
+# One translation file per language: armbian-firstlogin-translations.<lang>,
+# one <key>\t<translation> per line; unknown keys fall back to the English key.
+declare -A T=()
+_firstlogin_load_translations() {
+	local lang="$1" _f _key _val
+	_f=$(_firstlogin_lang_file "${lang}")
+	[[ -r "${_f}" ]] || return 0
+	T=()
+	while IFS=$'\t' read -r _key _val; do
+		[[ -z "${_key}" || "${_key:0:1}" == '#' ]] && continue
+		# decode escapes: \n newline, \e ESC, \\ backslash
+		_val=${_val//\\e/$'\x1b'}
+		_val=${_val//\\n/$'\n'}
+		_val=${_val//\\\\/\\}
+		T["${_key}"]="${_val}"
+	done <"${_f}"
+}
+_firstlogin_load_translations "${FIRSTLOGIN_LANG}"
+
+# Switch the UI language and (re)load its translation file.
+set_language() {
+	FIRSTLOGIN_LANG="$1"
+	[[ "$FIRSTLOGIN_LANG" == en ]] || _firstlogin_load_translations "${FIRSTLOGIN_LANG}"
+}
 
 geolocate() {
 	local round url filter json rc tz cc dns_failed
 	local -a opts
-	echo -e "\n$(t 'Detecting location ...')" >&2
+	echo -e "\n${C_DIM}$(t 'Detecting location ...')${C_0}" >&2
 	for round in 1 2 3; do
 		dns_failed=0
 		timeout 4 getent hosts ipinfo.io >/dev/null 2>&1 || dns_failed=1
@@ -538,46 +383,37 @@ geolocate() {
 	return 1
 }
 
-# Country code -> UI language (en/cs/sk); empty when unknown.
-# Only CZ/SK have a supported non-English home language.
+# Country code -> UI language; empty when unknown. Driven by the
+# "# Country:" metadata in each translation file.
 suggest_lang_from_country() {
-	case "${1:-}" in
-	CZ) echo "cs" ;;
-	SK) echo "sk" ;;
-	esac
+	local cc="$1" lang
+	[[ "${cc}" =~ ^[A-Z]{2}$ ]] || return 0
+	for lang in "${LANG_ORDER[@]}"; do
+		[[ " ${LANG_COUNTRY[$lang]:-} " == *" ${cc} "* ]] && {
+			echo "${lang}"
+			return 0
+		}
+	done
 }
 
 # Language display name, honoring the current UI language where possible.
 lang_display() {
-	case "$1" in
-	cs)
-		case "${FIRSTLOGIN_LANG}" in
-		cs) echo "čeština" ;;
-		sk) echo "česky" ;;
-		*) echo "Czech" ;;
-		esac
-		;;
-	sk)
-		case "${FIRSTLOGIN_LANG}" in
-		cs) echo "slovenčina" ;;
-		sk) echo "slovensky" ;;
-		*) echo "Slovak" ;;
-		esac
-		;;
-	*) echo "English" ;;
-	esac
+	local lang="$1"
+	if [[ "$lang" == "$FIRSTLOGIN_LANG" || -z "${LANG_NAME[$lang]:-}" ]]; then
+		echo "${LANG_NAME[$lang]:-$lang}"
+	else
+		echo "${LANG_NAME_EN[$lang]:-${LANG_NAME[$lang]:-$lang}}"
+	fi
 }
 
 # Language -> list of supported locales, best first (no arg = all).
 find_lang_locales() {
-	local code
-	code="${1:-}"
-	case "${code}" in
-	cs) find_locales "" | grep -E '^cs_' | head -1 ;;
-	sk) find_locales "" | grep -E '^sk_' | head -1 ;;
-	en) find_locales "" | grep -E '^en_' | head -1 ;;
-	"") find_locales "" | head -1 ;;
-	esac
+	local code="${1:-}"
+	if [[ -z "${code}" ]]; then
+		find_locales "" | head -1
+	else
+		find_locales "" | grep -E "^${code}_" | head -1
+	fi
 }
 
 # Country code -> a valid timezone, best match in zone.tab.
@@ -588,23 +424,19 @@ suggest_timezone_from_country() {
 	[[ -f "/usr/share/zoneinfo/${tz}" ]] && echo "${tz}"
 }
 
-# Language -> timezone default (English: UTC fallback, others: their home).
+# Language -> timezone default ("# Timezone:" metadata; UTC fallback).
 suggest_timezone_from_lang() {
-	case "$1" in
-	cs) echo "Europe/Prague" ;;
-	sk) echo "Europe/Bratislava" ;;
-	*) echo "UTC" ;;
-	esac
+	echo "${LANG_TIMEZONE[$1]:-UTC}"
 }
 
 set_timezone_and_locales() {
-	local response lang offer i
-	local -a lang_opts=(en cs sk)
+	local response lang offer i pre
+	local -a lang_opts=("${LANG_ORDER[@]}")
 
 	# --- 1) Geolocate first, so the language question can be preselected
 	#        and locale/timezone can follow the physical location.
 	if [[ -z "${PRESET_LANGUAGE}${PRESET_LOCALE}${PRESET_TIMEZONE}" ]]; then
-		echo -e "\n$(t 'Language and region')\n"
+		echo -e "\n${C_BOLD}$(t 'Language and region')${C_0}\n"
 		echo -e "$(t 'First let us set your language, locale and timezone.')"
 		IFS='|' read -r TZDATA CCODE < <(geolocate)
 		GEO_FAILED=0
@@ -622,25 +454,26 @@ set_timezone_and_locales() {
 	if [[ -z "$PRESET_LANGUAGE" && $preset_unattended != 1 ]]; then
 		offer=$(suggest_lang_from_country "${CCODE:-}")
 		pre=1
-		case "${offer:-}" in
-		cs) pre=2 ;;
-		sk) pre=3 ;;
-		esac
+		i=1
+		for lang in "${lang_opts[@]}"; do
+			[[ "$lang" == "${offer}" ]] && pre=${i}
+			((i++))
+		done
 		if [[ -n "${offer}" ]]; then
-			echo -e "$(t 'Detected country: ')\x1B[92m${CCODE}\x1B[0m"
-			echo -e "$(t 'Suggested language: ')\x1B[92m$(lang_display "${offer}")\x1B[0m"
+			echo -e "$(t 'Detected country: ')${C_GREEN}${CCODE}${C_0}"
+			echo -e "$(t 'Suggested language: ')${C_GREEN}$(lang_display "${offer}")${C_0}"
 		else
 			echo -e "$(t 'Location not detected. Choose a language.')"
 		fi
-		echo -e "$(t 'Choose a language:')\n"
+		echo -e "${C_BOLD}$(t 'Choose a language:')${C_0}\n"
 		response=
-		while [[ ! "${response}" =~ ^(1|2|3|en|cs|sk)$ ]]; do
+		while [[ ! "${response}" =~ ^[0-9]+$ || ${response} -lt 1 || ${response} -gt ${#lang_opts[@]} ]]; do
 			i=1
 			for lang in "${lang_opts[@]}"; do
 				if [[ ${i} == "${pre}" ]]; then
-					echo -e "  ${i}) $(lang_display "${lang}")  \x1B[92m[\x1B[0m$(t 'recommended')\x1B[92m]\x1B[0m"
+					echo -e "  ${C_GREEN}${i})${C_0} $(lang_display "${lang}")  ${C_GREEN}[${C_0}$(t 'recommended')${C_GREEN}]${C_0}"
 				else
-					echo -e "  ${i}) $(lang_display "${lang}")"
+					echo -e "  ${C_GREEN}${i})${C_0} $(lang_display "${lang}")"
 				fi
 				((i++))
 			done
@@ -648,14 +481,9 @@ set_timezone_and_locales() {
 			read -r -e -p "$(t 'Please enter your choice: [ %s ]:' "${pre}")" response || response="${pre}"
 			[[ -z "${response}" ]] && response="${pre}"
 		done
-		case "$response" in
-		1) FIRSTLOGIN_LANG=en ;;
-		2) FIRSTLOGIN_LANG=cs ;;
-		3) FIRSTLOGIN_LANG=sk ;;
-		*) FIRSTLOGIN_LANG="$response" ;;
-		esac
+		set_language "${lang_opts[response - 1]}"
 	else
-		[[ "${PRESET_LANGUAGE}" =~ ^(en|cs|sk)$ ]] && FIRSTLOGIN_LANG="$PRESET_LANGUAGE"
+		[[ " ${LANG_ORDER[*]} " == *" ${PRESET_LANGUAGE} "* ]] && set_language "$PRESET_LANGUAGE"
 	fi
 
 	# --- 3) Locale for the selected language.
@@ -676,17 +504,17 @@ set_timezone_and_locales() {
 		if [[ ${#locale_opts[@]} -gt 1 ]]; then
 			locale_opts+=("$(t 'Skip generating locales')")
 			if [[ -n "${CCODE:-}" ]]; then
-				echo -e "\n$(t 'At your location, more locales are possible:')\n"
+				echo -e "\n${C_BOLD}$(t 'At your location, more locales are possible:')${C_0}\n"
 			elif [[ ${GEO_FAILED} == 1 ]]; then
-				echo -e "\n$(t 'Location not detected. Choose a locale:')\n"
+				echo -e "\n${C_BOLD}$(t 'Location not detected. Choose a locale:')${C_0}\n"
 			else
-				echo -e "\n$(t 'Choose a locale:')\n"
+				echo -e "\n${C_BOLD}$(t 'Choose a locale:')${C_0}\n"
 			fi
 			response=
 			while :; do
 				i=1
 				for opt in "${locale_opts[@]}"; do
-					echo -e "  ${i}) ${opt}"
+					echo -e "  ${C_GREEN}${i})${C_0} ${opt}"
 					((i++))
 				done
 				# EOF (Ctrl-D) picks "Skip generating locales" instead of looping.
@@ -737,7 +565,7 @@ set_timezone_and_locales() {
 		rm -f "${_f}.tmp"
 		return 1
 	fi
-	echo -e "$(t 'Generating locales: ')\x1B[92m${LOCALES}\x1B[0m"
+	echo -e "$(t 'Generating locales: ')${C_GREEN}${LOCALES}${C_0}"
 	locale-gen "${LOCALES}" >/dev/null 2>&1
 }
 
@@ -770,7 +598,7 @@ add_user() {
 	if [ -n "${existing_user}" ]; then
 		RealUserName="${existing_user}"
 		username="${existing_user}"
-		echo -e "$(t 'Detected existing user %s from previous setup, reusing.' "\e[0;92m${RealUserName}\x1B[0m")"
+		echo -e "$(t 'Detected existing user %s from previous setup, reusing.' "${C_GREEN}${RealUserName}${C_0}")"
 	else
 		while [ -f "/root/.not_logged_in_yet" ]; do
 			[[ -z "${PRESET_USER_NAME}" ]] && echo -e "\n$(t 'Please provide a username (eg. your first name):')\c"
@@ -780,7 +608,7 @@ add_user() {
 				username="$PRESET_USER_NAME"
 			fi
 			if ! grep '^[a-zA-Z][a-zA-Z0-9_-]*$' <<<"$username" >/dev/null; then
-				echo -e "\n\x1B[91m$(t 'Error')\x1B[0m: $(t 'illegal characters in username')"
+				echo -e "\n${C_RED}$(t 'Error')${C_0}: $(t 'illegal characters in username')"
 				return
 			fi
 
@@ -791,7 +619,7 @@ add_user() {
 			elif [ ! -d "/home/$RealUserName" ]; then
 				break
 			else
-				echo -e "$(t 'Username %s already exists on the system.' "\e[0;31m${RealUserName}\x1B[0m")"
+				echo -e "$(t 'Username %s already exists on the system.' "${C_RED}${RealUserName}${C_0}")"
 			fi
 		done
 	fi
@@ -816,7 +644,7 @@ add_user() {
 				result="$(cracklib-check <<<"$password")"
 				okay="$(awk -F': ' '{ print $2}' <<<"$result")"
 				if [[ "$okay" != "OK" ]]; then
-					echo -e "\n\e[0;31m$(t 'Warning: ')\x1B[0m $(t 'Weak password, %s!' "$okay")"
+					echo -e "\n${C_RED}$(t 'Warning: ')${C_0} $(t 'Weak password, %s!' "$okay")"
 				fi
 			fi
 			if [[ -z "$PRESET_DEFAULT_REALNAME" && $preset_unattended != 1 ]]; then
@@ -833,7 +661,7 @@ add_user() {
 				mkdir -p /home/"$RealUserName" || return 1
 				cp -r /etc/skel/. /home/"$RealUserName"/ 2>/dev/null || return 1
 				chown -R "$RealUserName:$RealUserName" /home/"$RealUserName" || return 1
-				echo -e "$(t 'Repaired missing home directory for %s.' "\e[0;92m${RealUserName}\x1B[0m")"
+				echo -e "$(t 'Repaired missing home directory for %s.' "${C_GREEN}${RealUserName}${C_0}")"
 			fi
 
 			if [[ -n "${PRESET_USER_KEY}" ]]; then
@@ -866,11 +694,11 @@ add_user() {
 
 			RealName="$(awk -F":" "/^${RealUserName}:/ {print \$5}" </etc/passwd | cut -d',' -f1)"
 			[ -z "$RealName" ] && RealName="$RealUserName"
-			echo -e "\n$(t 'Dear %s, your account %s has been created and is sudo enabled.' "\e[0;92m${RealName}\x1B[0m" "\e[0;92m${RealUserName}\x1B[0m")"
+			echo -e "\n$(t 'Dear %s, your account %s has been created and is sudo enabled.' "${C_GREEN}${RealName}${C_0}" "${C_GREEN}${RealUserName}${C_0}")"
 			echo -e "$(t 'Please use this account for your daily work from now on.')"
 			break
 		elif [[ -n $password ]]; then
-			echo -e "$(t 'Rejected - \e[0;31mpasswords do not match.\x1B[0m Try again [%s].' "${REPEATS}")"
+			echo -e "${C_RED}$(t 'Rejected - passwords do not match.')${C_0} $(t 'Try again [%s].' "${REPEATS}")"
 			REPEATS=$((REPEATS - 1))
 		fi
 		[[ "$REPEATS" -eq 0 ]] && exit 0
@@ -895,7 +723,7 @@ set_root_password_auto() {
 			echo "Failed to set preset root password" >&2
 			return 1
 		}
-		echo -e "\n$(t 'Root password set from preset.')"
+		echo -e "\n${C_GREEN}$(t 'Root password set from preset.')${C_0}"
 		return 0
 	fi
 
@@ -905,10 +733,10 @@ set_root_password_auto() {
 		return 1
 	}
 	if echo "root:${rootpw}" | chpasswd; then
-		echo -e "\n\e[1m$(t 'Generated root password:')\x1B[0m \e[0;92m${rootpw}\x1B[0m"
+		echo -e "\n${C_BOLD}$(t 'Generated root password:')${C_0} ${C_GREEN}${rootpw}${C_0}"
 		printf '%s\n' "${rootpw}" >/root/.root-password
 		chmod 600 /root/.root-password
-		echo -e "$(t '(also saved to /root/.root-password, mode 600)')"
+		echo -e "${C_DIM}$(t '(also saved to /root/.root-password, mode 600)')${C_0}"
 		return 0
 	fi
 	echo "Failed to set root password" >&2
@@ -948,7 +776,7 @@ configure_passwordless_sudo() {
 		rm -f "${_f}.tmp"
 		return 1
 	}
-	echo -e "$(t 'Sudo:')\x1B[92m$(t 'passwordless for sudo group')\x1B[0m"
+	echo -e "$(t 'Sudo:')${C_GREEN}$(t 'passwordless for sudo group')${C_0}"
 }
 
 #-------------------------------------------------------------------------------
@@ -962,7 +790,7 @@ set_keyboard() {
 		echo "XKBLAYOUT=\"${PRESET_KEYBOARD_LAYOUT}\""
 		echo "XKBVARIANT=\"${PRESET_KEYBOARD_VARIANT}\""
 	} >"${_f}.tmp" && atomic_write "${_f}.tmp" "${_f}" 644 || return 1
-	echo -e "$(t 'Keyboard: ')\x1B[92m${PRESET_KEYBOARD_LAYOUT}${PRESET_KEYBOARD_VARIANT:+ (${PRESET_KEYBOARD_VARIANT})}\x1B[0m"
+	echo -e "$(t 'Keyboard: ')${C_GREEN}${PRESET_KEYBOARD_LAYOUT}${PRESET_KEYBOARD_VARIANT:+ (${PRESET_KEYBOARD_VARIANT})}${C_0}"
 	if command -v setupcon >/dev/null; then
 		setupcon --save -k --force </dev/null >/dev/null 2>&1 ||
 			echo "$(t 'Warning: setupcon failed. The console keymap applies after the next boot.')"
@@ -974,7 +802,7 @@ apply_hostname() {
 	local hostname="$1" _f
 	# valid RFC 952/1123 label, else keep the current name
 	[[ "${hostname}" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || {
-		echo -e "$(t 'Invalid hostname: %s ' "${hostname}")\x1B[0m"
+		echo -e "${C_RED}$(t 'Invalid hostname: %s ' "${hostname}")${C_0}"
 		return 0
 	}
 
@@ -993,7 +821,7 @@ apply_hostname() {
 		rm -f "${_f}.tmp"
 		return 1
 	fi
-	echo -e "$(t 'Hostname set to: ')\x1B[92m${hostname}\x1B[0m"
+	echo -e "$(t 'Hostname set to: ')${C_GREEN}${hostname}${C_0}"
 }
 
 set_hostname() {
@@ -1008,9 +836,9 @@ set_hostname() {
 	# ask only when geolocation yielded a country; default is the current name
 	[[ -n "${CCODE:-}" ]] || return 0
 
-	echo -e "\n$(t 'Detected country: ')\x1B[92m${CCODE}\x1B[0m"
+	echo -e "\n$(t 'Detected country: ')${C_GREEN}${CCODE}${C_0}"
 	[[ -n "${current}" ]] &&
-		echo -e "$(t 'Current hostname: ')\x1B[92m${current}\x1B[0m"
+		echo -e "$(t 'Current hostname: ')${C_GREEN}${current}${C_0}"
 	read -r -e -p "$(t 'New hostname [ %s ]: ' "${current:-$(t 'Hostname: ')}")" input
 	apply_hostname "${input:-${current}}" || return 1
 }
@@ -1054,7 +882,7 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 		. /run/armbian-firstlogin-preset.conf
 	fi
 	if ! armbian_firstlogin_preset_unattended && [[ -z "${SSH_CONNECTION}" ]]; then
-		echo -e "\n$(t 'Press Enter to start the first login setup on this console.')"
+		echo -e "\n${C_BOLD}$(t 'Press Enter to start the first login setup on this console.')${C_0}"
 		until read -r -t 1 _; do
 			(($? > 128)) || exit 0
 			[[ -f /root/.not_logged_in_yet ]] || {
@@ -1067,7 +895,7 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 	exec 9<>/run/armbian-firstlogin.lock || exit 1
 	if ! flock -n 9; then
 		holder=$(</run/armbian-firstlogin.lock)
-		echo -e "\n$(t 'First login setup is already running on %s.' "${holder:-$(t 'another console')}")\n"
+		echo -e "\n${C_YELLOW}$(t 'First login setup is already running on %s.' "${holder:-$(t 'another console')}")${C_0}\n"
 		exit 0
 	fi
 	tty >/run/armbian-firstlogin.lock
@@ -1110,7 +938,7 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 			systemctl try-restart "$unit"
 		done
 
-	echo -e "\n$(t 'Waiting for system to finish booting ...')"
+	echo -e "\n${C_DIM}$(t 'Waiting for system to finish booting ...')${C_0}"
 	systemctl is-system-running --wait >/dev/null
 
 	if systemctl is-enabled --quiet NetworkManager && ! systemctl is-enabled --quiet NetworkManager-wait-online; then
@@ -1125,24 +953,24 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 	fi
 
 	# the image is built with a frozen package state — bring it up to date
-	echo -e "\n$(t 'Updating package lists and upgrading packages...')"
+	echo -e "\n${C_DIM}$(t 'Updating package lists and upgrading packages...')${C_0}"
 	if ! apt-get update && ! apt-get upgrade -y; then
-		echo -e "\n\e[0;91m$(t 'Package upgrade failed — check the connection and run apt update && apt upgrade -y')\x1B[0m\n"
+		echo -e "\n${C_RED}$(t 'Package upgrade failed — check the connection and run apt update && apt upgrade -y')${C_0}\n"
 	fi
 
 	clear
 
 	[[ -n "${VENDORPRETTYNAME}" ]] && VENDOR="$VENDORPRETTYNAME"
-	echo -e "$(t 'Welcome to %s! ' "\e[1m\e[97m${VENDOR}\x1B[0m")\n"
-	echo -e "$(t 'Documentation: %s | Community support: %s\n' "\e[1m\e[92m${VENDORDOCS}\x1B[0m" "\e[1m\e[92m${VENDORSUPPORT}\x1B[0m")"
+	echo -e "$(t 'Welcome to %s! ' "${C_WHITE}${VENDOR}${C_0}")\n"
+	echo -e "$(t 'Documentation: %s | Community support: %s\n' "${C_GREEN}${VENDORDOCS}${C_0}" "${C_GREEN}${VENDORSUPPORT}${C_0}")"
 	echo ""
 	get_local_ip_addr
 
 	if systemctl is-active --quiet armbian-web-config.service; then
 		WEB_SSID="$(cat /etc/hostname)-armbiansetup"
-		echo -e "\n\e[1m\e[96m$(t 'Web configuration available!')\x1B[0m"
-		echo -e "$(t 'Connect to Wi-Fi SSID: %s' "\e[1m\e[92m${WEB_SSID}\x1B[0m")"
-		echo -e "$(t 'Then open %s in your browser' "\e[1mhttp://10.42.0.1\x1B[0m")"
+		echo -e "\n${C_BOLD}${C_CYAN}$(t 'Web configuration available!')${C_0}"
+		echo -e "$(t 'Connect to Wi-Fi SSID: %s' "${C_GREEN}${WEB_SSID}${C_0}")"
+		echo -e "$(t 'Then open %s in your browser' "${C_GREEN}http://10.42.0.1${C_0}")"
 		echo -e "$(t 'Or continue with CLI setup below...\n')"
 	fi
 
@@ -1170,17 +998,17 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 	# support status
 	if [ "$IMAGE_TYPE" != "nightly" ]; then
 		if [[ "$BRANCH" == "edge" ]]; then
-			echo -e "\n$(t 'Support status: %s' "\e[0;31mcommunity support\x1B[0m") $(t '(edge kernel branch)')"
+			echo -e "\n$(t 'Support status: %s' "${C_RED}$(t 'community support')${C_0}") $(t '(edge kernel branch)')"
 		elif [[ "$DISTRIBUTION_STATUS" != "supported" ]]; then
-			echo -e "\n$(t 'Support status: %s' "\e[0;31mcommunity support\x1B[0m") $(t '(unsupported userspace)')"
+			echo -e "\n$(t 'Support status: %s' "${C_RED}$(t 'community support')${C_0}") $(t '(unsupported userspace)')"
 		elif [[ "$BOARD_TYPE" != "conf" ]]; then
-			echo -e "\n$(t 'Support status: %s' "\e[0;31mcommunity support\x1B[0m") $(t '(looking for a dedicated maintainer)')"
+			echo -e "\n$(t 'Support status: %s' "${C_RED}$(t 'community support')${C_0}") $(t '(looking for a dedicated maintainer)')"
 		fi
 	else
-		echo -e "\e[0;31m\n$(t 'Developer Preview Build')\x1B[0m\n"
+		echo -e "${C_RED}\n$(t 'Developer Preview Build')${C_0}\n"
 		echo -e "$(t 'This Armbian image was generated automatically for development and testing purpose.')"
 		echo -e "$(t 'It may include unfinished features or unstable components.\n')"
-		echo -e "$(t 'If you are not here to report issues or just test it, %s' "\e[0;31m$(t 'please do not use this image in production.')\x1B[0m")"
+		echo -e "$(t 'If you are not here to report issues or just test it, %s' "${C_RED}$(t 'please do not use this image in production.')${C_0}")"
 		echo -e "$(t 'Expect things to change — or even break — as improvements are made.')"
 	fi
 
@@ -1193,7 +1021,7 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 		[[ -z "${PRESET_USER_NAME}" ]] && echo -e "\n$(t 'Creating a new user account. Press <Ctrl-C> to abort.')"
 		add_user
 		if [[ $? -ne 0 || -z "${RealUserName:-}" ]]; then
-			echo -e "\n$(t 'User creation failed. Retrying on next login.')"
+			echo -e "\n${C_RED}$(t 'User creation failed. Retrying on next login.')${C_0}"
 			exit 1
 		fi
 	fi
@@ -1211,7 +1039,7 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 	trap - INT
 
 	if [[ ${USER_SHELL} == zsh ]]; then
-		printf "\n$(t 'You selected %s as your default shell. If you want to use it right away, please logout and login! \n\n' "\e[0;91mZSH\x1B[0m")"
+		printf "\n$(t 'You selected %s as your default shell. If you want to use it right away, please logout and login! \n\n' "${C_RED}ZSH${C_0}")"
 	fi
 
 	# Heal host keys torn by power loss.
@@ -1224,7 +1052,7 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 		fi
 	done
 	if [[ -n "${EMPTY_KEYS:-}" ]]; then
-		echo -e "\n$(t 'Regenerating SSH host keys lost to power failure...')"
+		echo -e "\n${C_YELLOW}$(t 'Regenerating SSH host keys lost to power failure...')${C_0}"
 	fi
 	ssh-keygen -A >/dev/null 2>&1 && sync
 
@@ -1248,8 +1076,8 @@ if [[ -f /root/.not_logged_in_yet ]] && tty -s; then
 	systemctl restart ctrlirl || exit 1
 
 	if [[ -f /var/run/resize2fs-reboot ]]; then
-		printf "\n\n\e[0;91m$(t 'Warning: a reboot is needed to finish resizing the filesystem')\x1B[0m \n"
-		printf "\e[0;91m$(t 'Please reboot the system now')\x1B[0m \n\n"
+		printf "\n\n${C_RED}$(t 'Warning: a reboot is needed to finish resizing the filesystem')${C_0} \n"
+		printf "${C_RED}$(t 'Please reboot the system now')${C_0} \n\n"
 	fi
 fi
 

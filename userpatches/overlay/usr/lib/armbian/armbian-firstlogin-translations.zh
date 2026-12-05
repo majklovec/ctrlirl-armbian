@@ -1,0 +1,93 @@
+# Translations for armbian-firstlogin — Chinese.
+# Format: <key>\t<translation>, one entry per line (# starts a comment).
+# Metadata header lines (decoded by the loader):
+# Language: zh
+# Name: 中文
+# English name: Chinese
+# Country: CN,TW
+# Timezone: Asia/Shanghai
+# Order: 80
+# Escapes decoded by the loader: \\ -> backslash, \n -> newline, \e -> ESC.
+(also saved to /root/.root-password, mode 600)	（同时保存到 /root/.root-password，权限 600）
+(edge kernel branch)	（edge 内核分支）
+(looking for a dedicated maintainer)	（正在寻找专门的维护者）
+(unsupported userspace)	（不受支持的用户空间）
+At your location, more locales are possible:	您所在的地区还有其他区域设置可用：
+Choose a language:	选择语言：
+Choose a locale:	选择区域设置：
+Choose default system command shell:	选择默认系统 shell：
+Connect to Wi-Fi SSID: %s	连接到 Wi-Fi SSID：%s
+Create user (%s) password:	创建用户（%s）密码：
+Creating a new user account. Press <Ctrl-C> to abort.	正在创建新用户账户。按 <Ctrl-C> 中止。
+Current hostname: 	当前主机名：
+Dear %s, your account %s has been created and is sudo enabled.	亲爱的 %s，您的账户 %s 已创建并启用了 sudo。
+Detected country: 	检测到的国家：
+Detected existing user %s from previous setup, reusing.	检测到之前设置的现有用户 %s，将重新使用。
+Detecting location ...	正在检测位置 ...
+Developer Preview Build	开发者预览版本
+Disabling user account creation procedure	正在取消创建用户账户的过程
+Documentation: %s | Community support: %s\n	文档：%s | 社区支持：%s\\n
+Error	错误
+Expect things to change — or even break — as improvements are made.	随着改进的进行，请预计会有变化——甚至中断。
+First let us set your language, locale and timezone.	选择整个界面使用的语言。
+First login setup is already running on %s.	首次登录设置已在 %s 上运行。
+Generated root password:	生成的 root 密码：
+Generating locales: 	正在生成区域设置：
+Hostname set to: 	主机名已设置为：
+Hostname: 	主机名
+IP address: 	IP 地址：
+If you are not here to report issues or just test it, %s	如果您不是来报告问题或只是测试的，%s
+Invalid hostname: %s 	无效的主机名：%s 
+It may include unfinished features or unstable components.\n	可能包含未完成的功能或不稳定的组件。\\n
+Keyboard layout and variant, ? for a list [ %s ]:	键盘布局和变体，? 显示列表 [%s]：
+Keyboard: 	键盘：
+Language and region	语言
+Location not detected. Choose a language.	未检测到位置。请选择语言。
+Location not detected. Choose a locale:	未检测到位置。请选择区域设置：
+Network connection timeout!	网络连接超时！
+New hostname [ %s ]: 	新主机名 [%s]：
+Or continue with CLI setup below...\n	或继续下面的 CLI 设置...\\n
+Package upgrade failed — check the connection and run apt update && apt upgrade -y	软件包升级失败——请检查连接并运行 apt update && apt upgrade -y
+Please enter your choice: [ %s ]:	请输入您的选择 [%s]：
+Please provide a username (eg. your first name):	请提供用户名（例如您的名字）：
+Please provide your real name: 	请提供您的真实姓名：
+Please reboot the system now	请立即重启系统
+Please use this account for your daily work from now on.	从现在起请使用此账户进行日常工作。
+Press Enter to start the first login setup on this console.	按回车键在此控制台上开始首次登录设置。
+Regenerating SSH host keys lost to power failure...	正在重新生成因断电而丢失的 SSH 主机密钥...
+Rejected - passwords do not match.	已拒绝——密码不匹配。
+Repaired missing home directory for %s.	已修复 %s 缺失的主目录。
+Repeat user (%s) password:	重复用户（%s）密码：
+Retrying... (%s)	重试中...（%s）
+Root password set from preset.	root 密码已从预设设置。
+Shell:	Shell：
+Skip generating locales	跳过生成区域设置
+Sudo:	Sudo：
+Suggested language: 	建议的语言：
+Support status: %s	支持状态：%s
+Then open %s in your browser	然后在浏览器中打开 %s
+This Armbian image was generated automatically for development and testing purpose.	此 Armbian 镜像是出于开发和测试目的自动生成的。
+Try again [%s].	再试一次 [%s]。
+Unknown layout or variant: %s	未知的布局或变体：%s
+Updating package lists and upgrading packages...	正在更新软件包列表并升级软件包...
+User creation failed. Retrying on next login.	用户创建失败。下次登录时重试。
+Username %s already exists on the system.	用户名 %s 已在系统中存在。
+Waiting for local connection!	等待本地连接！
+Waiting for network startup to complete...	等待网络启动完成...
+Waiting for system to finish booting ...	等待系统完成启动 ...
+Warning: 	警告：
+Warning: a reboot is needed to finish resizing the filesystem	警告：需要重启才能完成文件系统调整大小
+Warning: setupcon failed. The console keymap applies after the next boot.	警告：setupcon 失败。控制台键盘布局将在下次启动后应用。
+Weak password, %s!	密码太弱，%s！
+Web configuration available!	网页配置可用！
+Welcome to %s! 	欢迎来到 %s！
+You selected %s as your default shell. If you want to use it right away, please logout and login! 	您选择了 %s 作为默认 shell。如果想立即使用，请注销并重新登录！
+You selected %s as your default shell. If you want to use it right away, please logout and login! \n\n	您选择了 %s 作为默认 shell。如果想立即使用，请注销并重新登录！\\n\\n
+another console	另一个控制台
+community support	社区支持
+illegal characters in username	用户名中包含非法字符
+move	移动
+passwordless for sudo group	sudo 组无需密码
+please do not use this image in production.	请不要在生产环境中使用此镜像。
+recommended	推荐
+select	选择

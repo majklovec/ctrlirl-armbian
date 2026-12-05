@@ -1,0 +1,93 @@
+# Translations for armbian-firstlogin — Japanese.
+# Format: <key>\t<translation>, one entry per line (# starts a comment).
+# Metadata header lines (decoded by the loader):
+# Language: ja
+# Name: 日本語
+# English name: Japanese
+# Country: JP
+# Timezone: Asia/Tokyo
+# Order: 90
+# Escapes decoded by the loader: \\ -> backslash, \n -> newline, \e -> ESC.
+(also saved to /root/.root-password, mode 600)	（/root/.root-password にも保存、モード 600）
+(edge kernel branch)	（edge カーネルブランチ）
+(looking for a dedicated maintainer)	（専任のメンテナーを募集中）
+(unsupported userspace)	（未サポートのユーザー Space）
+At your location, more locales are possible:	现在的な位置では、その他のロケールも利用可能です：
+Choose a language:	言語を選択：
+Choose a locale:	ロケールを選択：
+Choose default system command shell:	デフォルトのシステムシェルを選択：
+Connect to Wi-Fi SSID: %s	Wi-Fi SSID に接続：%s
+Create user (%s) password:	ユーザー（%s）のパスワードを作成：
+Creating a new user account. Press <Ctrl-C> to abort.	新しいユーザーアカウントを作成中。<Ctrl-C> で中止。
+Current hostname: 	現在のホスト名：
+Dear %s, your account %s has been created and is sudo enabled.	%s さん、アカウント %s が作成され、sudo が有効になりました。
+Detected country: 	検出された国：
+Detected existing user %s from previous setup, reusing.	前回のセットアップからの既存ユーザー %s を検出し、再利用します。
+Detecting location ...	位置を検出中 ...
+Developer Preview Build	開発者プレビュービルド
+Disabling user account creation procedure	ユーザーアカウント作成処理を中止しています
+Documentation: %s | Community support: %s\n	ドキュメント：%s | コミュニティサポート：%s\\n
+Error	エラー
+Expect things to change — or even break — as improvements are made.	改善が進むにつれて、変化や不具合が発生する可能性があります。
+First let us set your language, locale and timezone.	インターフェース全体で使う言語を選択します。
+First login setup is already running on %s.	初回ログインセットアップは %s で既に実行中です。
+Generated root password:	生成された root パスワード：
+Generating locales: 	ロケールを生成中：
+Hostname set to: 	ホスト名を設定しました：
+Hostname: 	ホスト名
+IP address: 	IP アドレス：
+If you are not here to report issues or just test it, %s	問題の報告やテストのためにここにいるのではない場合、%s
+Invalid hostname: %s 	無効なホスト名：%s 
+It may include unfinished features or unstable components.\n	未完了の機能や不安定なコンポーネントが含まれる可能性があります。\\n
+Keyboard layout and variant, ? for a list [ %s ]:	キーボード配置とバリアント、? で一覧 [%s]：
+Keyboard: 	キーボード：
+Language and region	言語
+Location not detected. Choose a language.	位置が検出されませんでした。言語を選択してください。
+Location not detected. Choose a locale:	位置が検出されませんでした。ロケールを選択してください：
+Network connection timeout!	ネットワーク接続がタイムアウトしました！
+New hostname [ %s ]: 	新しいホスト名 [%s]：
+Or continue with CLI setup below...\n	または下記の CLI セットアップを続行...\\n
+Package upgrade failed — check the connection and run apt update && apt upgrade -y	パッケージのアップグレードに失敗しました — 接続を確認し apt update && apt upgrade -y を実行してください
+Please enter your choice: [ %s ]:	選択を入力してください [%s]：
+Please provide a username (eg. your first name):	ユーザー名を入力してください（例：ファーストネーム）：
+Please provide your real name: 	本名を入力してください：
+Please reboot the system now	今すぐシステムを再起動してください
+Please use this account for your daily work from now on.	今後はこのアカウントで日常の作業を行ってください。
+Press Enter to start the first login setup on this console.	Enter キーを押して、このコンソールでの初回ログインセットアップを開始します。
+Regenerating SSH host keys lost to power failure...	停電で失われた SSH ホストキーを再生成中...
+Rejected - passwords do not match.	拒否 — パスワードが一致しません。
+Repaired missing home directory for %s.	%s の欠落したホームディレクトリを修復しました。
+Repeat user (%s) password:	ユーザー（%s）のパスワードを再入力：
+Retrying... (%s)	再試行中...（%s）
+Root password set from preset.	root パスワードをプリセットから設定しました。
+Shell:	シェル：
+Skip generating locales	ロケールの生成をスキップ
+Sudo:	Sudo：
+Suggested language: 	推奨言語：
+Support status: %s	サポート状況：%s
+Then open %s in your browser	次にブラウザで %s を開いてください
+This Armbian image was generated automatically for development and testing purpose.	この Armbian イメージは開発とテストの目的で自動生成されました。
+Try again [%s].	再試行 [%s]。
+Unknown layout or variant: %s	不明な配置またはバリアント：%s
+Updating package lists and upgrading packages...	パッケージリストを更新し、パッケージをアップグレード中...
+User creation failed. Retrying on next login.	ユーザーの作成に失敗しました。次のログイン時に再試行します。
+Username %s already exists on the system.	ユーザー名 %s は既にシステムに存在します。
+Waiting for local connection!	ローカル接続を待っています！
+Waiting for network startup to complete...	ネットワークの起動完了を待っています...
+Waiting for system to finish booting ...	システムの起動完了を待っています ...
+Warning: 	警告：
+Warning: a reboot is needed to finish resizing the filesystem	警告：ファイルシステムのリサイズを完了するには再起動が必要です
+Warning: setupcon failed. The console keymap applies after the next boot.	警告：setupcon が失敗しました。コンソールのキーマップは次回の起動後に適用されます。
+Weak password, %s!	弱いパスワードです：%s！
+Web configuration available!	ウェブ設定が利用可能です！
+Welcome to %s! 	ようこそ %s へ！
+You selected %s as your default shell. If you want to use it right away, please logout and login! 	%s をデフォルトシェルとして選択しました。すぐに使うには、ログアウトして再ログインしてください！
+You selected %s as your default shell. If you want to use it right away, please logout and login! \n\n	%s をデフォルトシェルとして選択しました。すぐに使うには、ログアウトして再ログインしてください！\\n\\n
+another console	別のコンソール
+community support	コミュニティサポート
+illegal characters in username	ユーザー名に不正な文字が含まれています
+move	移動
+passwordless for sudo group	sudo グループはパスワード不要
+please do not use this image in production.	本番環境ではこのイメージを使用しないでください。
+recommended	推奨
+select	選択

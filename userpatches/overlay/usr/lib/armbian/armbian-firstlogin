@@ -21,6 +21,7 @@ if [[ -t 1 ]]; then
 	C_0=$'\e[0m'
 	C_BOLD=$'\e[1m'
 	C_DIM=$'\e[2m'
+	C_REV=$'\e[7m'
 	C_RED=$'\e[0;31m'
 	C_GREEN=$'\e[0;92m'
 	C_YELLOW=$'\e[0;93m'
@@ -28,8 +29,91 @@ if [[ -t 1 ]]; then
 	C_CYAN=$'\e[0;96m'
 	C_WHITE=$'\e[1;97m'
 else
-	C_0='' C_BOLD='' C_DIM='' C_RED='' C_GREEN='' C_YELLOW='' C_BLUE='' C_CYAN='' C_WHITE=''
+	C_0='' C_BOLD='' C_DIM='' C_REV='' C_RED='' C_GREEN='' C_YELLOW='' C_BLUE='' C_CYAN='' C_WHITE=''
 fi
+
+#---- RTUI select ------------------------------------------------------------------
+# rtui_select PROMPT OPTION... -> prints the selected option on stdout.
+# Arrow keys (or j/k) move, Enter/PgDn-space confirms; first option is the
+# default. On a non-TTY stdin (piped/unattended), or when TERM=dumb, falls back
+# to a numbered menu read from stdin — same contract as before.
+# Usage: rtui_select PROMPT OUTVAR OPTION... — the selection is stored in the
+# variable named by OUTVAR (not on stdout), because command substitution would
+# detach stdin from the terminal and break interactive key reading.
+rtui_select() {
+	local prompt="$1" outvar="$2"
+	shift 2
+	local -a opts=("$@")
+	local _rtui_sel=0 key i n=${#opts[@]}
+
+	# Interactive only on a real console with usable input and output.
+	if [[ ! -t 0 || ! -t 1 || "${TERM:-}" == dumb || ${n} -eq 0 ]]; then
+		echo -e "\n${C_BOLD}${prompt}${C_0}\n" >&2
+		for ((i = 0; i < n; i++)); do
+			echo "  $((i + 1))) ${opts[i]}" >&2
+		done
+		local reply
+		read -r -p "$(t 'Please enter your choice: [ %s ]:' "1")" reply || reply=1
+		[[ "${reply}" =~ ^[0-9]+$ ]] && ((reply >= 1 && reply <= n)) || reply=1
+		printf -v "${outvar}" '%s' "${opts[reply - 1]}"
+		return 0
+	fi
+
+	local saved_stty _rtui_esc=0
+	saved_stty=$(stty -g)
+	_rtui_cleanup() { stty "$saved_stty" 2>/dev/null || true; printf '\e[?25h'; }
+	trap '_rtui_cleanup; exit 130' INT TERM
+
+	printf '\e[?25l' # hide cursor
+	stty -echo -icanon min 1 time 0 2>/dev/null || true
+
+	_rtui_draw() {
+		# Move up over previously drawn lines, then redraw from $_rtui_sel.
+		printf '\e[%dA\r\e[J' "$((n + 3))"
+		printf '%s\n' "${C_BOLD}${prompt}${C_0}"
+		for ((i = 0; i < n; i++)); do
+			if ((i == _rtui_sel)); then
+				printf '%s  %s%s%s\n' "${C_GREEN}>${C_0}" "${C_REV}" "${opts[i]}" "${C_0}"
+			else
+				printf '  %s\n' "${opts[i]}"
+			fi
+		done
+		printf '%s\n' "${C_DIM}↑/↓ $(t 'move'), Enter $(t 'select')${C_0}"
+	}
+
+	_rtui_draw
+	while :; do
+		key=
+		IFS= read -r -s -n 1 key || true
+		if [[ ${_rtui_esc} == 1 ]]; then
+			# Escape sequence: ESC [ <A|B> — the bracket byte is skipped.
+			_rtui_esc=0
+			if [[ "${key}" == "[" ]]; then
+				IFS= read -r -s -n 1 key || true
+				case "${key}" in
+				A) ((_rtui_sel > 0)) && ((_rtui_sel--)) ;;
+				B) ((_rtui_sel < n - 1)) && ((_rtui_sel++)) ;;
+				esac
+			fi
+			_rtui_draw
+			continue
+		fi
+		case "${key}" in
+		$'\e') _rtui_esc=1; continue ;;                          # escape prefix
+		[kK]) ((_rtui_sel > 0)) && ((_rtui_sel--)) ;;                        # vim up
+		[jJ]) ((_rtui_sel < n - 1)) && ((_rtui_sel++)) ;;                    # vim down
+		$'\x03') _rtui_cleanup; trap - INT TERM; exit 130 ;;     # Ctrl-C
+		"" | $'\n' | $'\r') break ;;                             # Enter
+		*) continue ;;
+		esac
+		_rtui_draw
+	done
+
+	printf '\e[?25h' # show cursor
+	stty "$saved_stty" 2>/dev/null || true
+	trap - INT TERM
+	printf -v "${outvar}" '%s' "${opts[_rtui_sel]}"
+}
 
 FIRSTLOGIN_SUCCESS=0
 _firstlogin_cleanup() {
@@ -189,41 +273,20 @@ set_shell() {
 	USER_SHELL="bash"
 
 	if [[ "${#optionsAudits[@]}" -gt 1 ]]; then
-		while :; do
-			while [[ ! "${reply}" =~ ^(1|2)$ ]]; do
-				i=1
-				echo -e "\n${C_BOLD}$(t 'Choose default system command shell:')${C_0}\n"
-				for o in "${optionsAudits[@]}"; do
-					echo "  ${C_GREEN}${i})${C_0} $o"
-					((i++)) || true
-				done
-				if [[ -z $PRESET_USER_SHELL && $preset_unattended != 1 ]]; then
-					read -r reply
-				else
-					reply=1
-					for index in "${!optionsAudits[@]}"; do
-						if [[ "${optionsAudits[$index]}" == "$PRESET_USER_SHELL" ]]; then
-							reply=$(($index + 1))
-							break
-						fi
-					done
+		local -a shell_menu=()
+		if [[ -z $PRESET_USER_SHELL && $preset_unattended != 1 ]]; then
+			shell_menu=("${optionsAudits[@]}")
+			rtui_select "$(t 'Choose default system command shell:')" USER_SHELL "${shell_menu[@]}"
+		else
+			# Preset/unattended: use the preset shell when available.
+			for o in "${optionsAudits[@]}"; do
+				if [[ "$o" == "$PRESET_USER_SHELL" ]]; then
+					USER_SHELL="$o"
+					break
 				fi
 			done
-			case $reply in
-			"1" | "${optionsAudits[0]}")
-				USER_SHELL="${optionsAudits[0]}"
-				break
-				;;
-			"2" | "${optionsAudits[1]}")
-				USER_SHELL="${optionsAudits[1]}"
-				break
-				;;
-			*)
-				USER_SHELL="${optionsAudits[0]}"
-				break
-				;;
-			esac
-		done
+			[[ -n "${USER_SHELL}" ]] || USER_SHELL="${optionsAudits[0]}"
+		fi
 		echo -e "\n$(t 'Shell:') ${C_GREEN}${USER_SHELL^^}${C_0}"
 	fi
 
@@ -277,11 +340,13 @@ FIRSTLOGIN_LANG="en"
 #   # English name: ...   display name shown when the UI is in another language
 #   # Country: CZ,SK      suggested when geolocation detects this country
 #   # Timezone: ...       default timezone suggestion for this language
+#   # Order: 20           menu order (lower first; default 100, "en" is 0)
 declare -A LANG_NAME=()      # lang -> native display name
 declare -A LANG_NAME_EN=()   # lang -> display name in a non-native UI
 declare -A LANG_COUNTRY=()   # lang -> suggested country codes (space separated)
 declare -A LANG_TIMEZONE=()  # lang -> default timezone
-LANG_ORDER=(en)              # menu order; "en" is built in and always first
+declare -A LANG_SORTKEY=()   # lang -> menu order number
+LANG_ORDER=()                # discovered languages, in menu order
 
 _firstlogin_lang_file() { echo "/usr/lib/armbian/armbian-firstlogin-translations.$1"; }
 
@@ -295,14 +360,13 @@ _firstlogin_read_meta() {
 		'# English name:'*) LANG_NAME_EN[$lang]="${line#\# English name:}" ;;
 		'# Country:'*) LANG_COUNTRY[$lang]=$(tr ',' ' ' <<<"${line#\# Country:}" | xargs) ;;
 		'# Timezone:'*) LANG_TIMEZONE[$lang]=$(awk '{print $3}' <<<"${line}") ;;
+		'# Order:'*) LANG_SORTKEY[$lang]=$(awk '{print $3}' <<<"${line}") ;;
 		esac
 	done < <(sed -n '/^[^#]/q;p' "$(_firstlogin_lang_file "${lang}")")
 }
 
 _firstlogin_init_languages() {
-	local _f base
-	LANG_NAME[en]="English"
-	LANG_NAME_EN[en]="English"
+	local _f base order
 	# shellcheck disable=SC2207
 	mapfile -t _files < <(compgen -G "$(_firstlogin_lang_file '*')" 2>/dev/null | sort)
 	for _f in "${_files[@]}"; do
@@ -311,8 +375,17 @@ _firstlogin_init_languages() {
 		_firstlogin_read_meta "${base}"
 		[[ -n "${LANG_NAME[$base]:-}" ]] || LANG_NAME[$base]="${base^^}"
 		LANG_NAME_EN[$base]="${LANG_NAME_EN[$base]:-${LANG_NAME[$base]}}"
-		[[ " ${LANG_ORDER[*]} " == *" ${base} "* ]] || LANG_ORDER+=("${base}")
 	done
+	# English is always offered; without an explicit "# Order:" it sorts first.
+	LANG_NAME[en]="English"
+	LANG_NAME_EN[en]="English"
+	[[ -n "${LANG_SORTKEY[en]:-}" ]] || LANG_SORTKEY[en]=0
+	# Menu order: explicit "# Order:" number, ties broken alphabetically.
+	mapfile -t LANG_ORDER < <(
+		for base in "${!LANG_SORTKEY[@]}"; do
+			printf '%04d_%s\n' "${LANG_SORTKEY[$base]}" "${base}"
+		done | sort | cut -d_ -f2-
+	)
 }
 _firstlogin_init_languages
 
@@ -430,7 +503,7 @@ suggest_timezone_from_lang() {
 }
 
 set_timezone_and_locales() {
-	local response lang offer i pre
+	local response lang offer i
 	local -a lang_opts=("${LANG_ORDER[@]}")
 
 	# --- 1) Geolocate first, so the language question can be preselected
@@ -450,38 +523,33 @@ set_timezone_and_locales() {
 		GEO_FAILED=0
 	fi
 
-	# --- 2) Language: preselect from the detected country (Enter accepts).
+	# --- 2) Language: RTUI picker, recommended (geolocated) language first.
 	if [[ -z "$PRESET_LANGUAGE" && $preset_unattended != 1 ]]; then
 		offer=$(suggest_lang_from_country "${CCODE:-}")
-		pre=1
-		i=1
-		for lang in "${lang_opts[@]}"; do
-			[[ "$lang" == "${offer}" ]] && pre=${i}
-			((i++))
-		done
+		local -a lang_menu=()
 		if [[ -n "${offer}" ]]; then
 			echo -e "$(t 'Detected country: ')${C_GREEN}${CCODE}${C_0}"
 			echo -e "$(t 'Suggested language: ')${C_GREEN}$(lang_display "${offer}")${C_0}"
+			lang_menu+=("${offer}")
 		else
 			echo -e "$(t 'Location not detected. Choose a language.')"
 		fi
-		echo -e "${C_BOLD}$(t 'Choose a language:')${C_0}\n"
-		response=
-		while [[ ! "${response}" =~ ^[0-9]+$ || ${response} -lt 1 || ${response} -gt ${#lang_opts[@]} ]]; do
-			i=1
-			for lang in "${lang_opts[@]}"; do
-				if [[ ${i} == "${pre}" ]]; then
-					echo -e "  ${C_GREEN}${i})${C_0} $(lang_display "${lang}")  ${C_GREEN}[${C_0}$(t 'recommended')${C_GREEN}]${C_0}"
-				else
-					echo -e "  ${C_GREEN}${i})${C_0} $(lang_display "${lang}")"
-				fi
-				((i++))
-			done
-			# EOF (Ctrl-D) accepts the recommended choice instead of looping.
-			read -r -e -p "$(t 'Please enter your choice: [ %s ]:' "${pre}")" response || response="${pre}"
-			[[ -z "${response}" ]] && response="${pre}"
+		for lang in "${lang_opts[@]}"; do
+			[[ "$lang" == "${offer}" ]] || lang_menu+=("${lang}")
 		done
-		set_language "${lang_opts[response - 1]}"
+		local -a lang_labels=()
+		for lang in "${lang_menu[@]}"; do
+			if [[ "$lang" == "${offer}" ]]; then
+				lang_labels+=("$(lang_display "${lang}")  $(t 'recommended')")
+			else
+				lang_labels+=("$(lang_display "${lang}")")
+			fi
+		done
+		rtui_select "$(t 'Choose a language:')" response "${lang_labels[@]}"
+		# Map the label back to its language code.
+		for i in "${!lang_labels[@]}"; do
+			[[ "${lang_labels[i]}" == "${response}" ]] && set_language "${lang_menu[i]}"
+		done
 	else
 		[[ " ${LANG_ORDER[*]} " == *" ${PRESET_LANGUAGE} "* ]] && set_language "$PRESET_LANGUAGE"
 	fi
@@ -503,30 +571,20 @@ set_timezone_and_locales() {
 		[[ ${#locale_opts[@]} -eq 0 ]] && mapfile -t locale_opts < <(find_locales "")
 		if [[ ${#locale_opts[@]} -gt 1 ]]; then
 			locale_opts+=("$(t 'Skip generating locales')")
+			local prompt_locale
 			if [[ -n "${CCODE:-}" ]]; then
-				echo -e "\n${C_BOLD}$(t 'At your location, more locales are possible:')${C_0}\n"
+				prompt_locale="$(t 'At your location, more locales are possible:')"
 			elif [[ ${GEO_FAILED} == 1 ]]; then
-				echo -e "\n${C_BOLD}$(t 'Location not detected. Choose a locale:')${C_0}\n"
+				prompt_locale="$(t 'Location not detected. Choose a locale:')"
 			else
-				echo -e "\n${C_BOLD}$(t 'Choose a locale:')${C_0}\n"
+				prompt_locale="$(t 'Choose a locale:')"
 			fi
-			response=
-			while :; do
-				i=1
-				for opt in "${locale_opts[@]}"; do
-					echo -e "  ${C_GREEN}${i})${C_0} ${opt}"
-					((i++))
-				done
-				# EOF (Ctrl-D) picks "Skip generating locales" instead of looping.
-				read -r -e -p "$(t 'Please enter your choice:')" response ||
-					response="${#locale_opts[@]}"
-				[[ "${response}" =~ ^[0-9]+$ ]] && ((response >= 1 && response <= ${#locale_opts[@]})) && break
-			done
-			LOCALES="${locale_opts[response - 1]}"
+			rtui_select "${prompt_locale}" response "${locale_opts[@]}"
+			LOCALES="${response}"
 		fi
 	fi
 
-	[[ "${LOCALES}" == *"$(t 'Skip generating locales')"* ]] && return 0
+	[[ "${LOCALES}" == "$(t 'Skip generating locales')" ]] && return 0
 
 	# --- 5) Timezone: preset, geolocated, or manual (tzselect).
 	if [[ -n "$PRESET_TIMEZONE" ]]; then

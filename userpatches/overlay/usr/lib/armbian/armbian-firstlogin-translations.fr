@@ -1,0 +1,93 @@
+# Translations for armbian-firstlogin — French.
+# Format: <key>\t<translation>, one entry per line (# starts a comment).
+# Metadata header lines (decoded by the loader):
+# Language: fr
+# Name: Français
+# English name: French
+# Country: FR,BE,CH,CA
+# Timezone: Europe/Paris
+# Order: 40
+# Escapes decoded by the loader: \\ -> backslash, \n -> newline, \e -> ESC.
+(also saved to /root/.root-password, mode 600)	(également enregistré dans /root/.root-password, mode 600)
+(edge kernel branch)	(branche de noyau edge)
+(looking for a dedicated maintainer)	(à la recherche d'un mainteneur dédié)
+(unsupported userspace)	(userspace non pris en charge)
+At your location, more locales are possible:	D'autres locales sont possibles à votre emplacement :
+Choose a language:	Choisissez une langue :
+Choose a locale:	Choisissez une locale :
+Choose default system command shell:	Choisissez le shell système par défaut :
+Connect to Wi-Fi SSID: %s	Connectez-vous au Wi-Fi SSID : %s
+Create user (%s) password:	Créer le mot de passe de l'utilisateur (%s) :
+Creating a new user account. Press <Ctrl-C> to abort.	Création d'un nouveau compte utilisateur. <Ctrl-C> pour annuler.
+Current hostname: 	Nom d'hôte actuel : 
+Dear %s, your account %s has been created and is sudo enabled.	Cher %s, votre compte %s a été créé et sudo y est activé.
+Detected country: 	Pays détecté : 
+Detected existing user %s from previous setup, reusing.	Utilisateur existant %s d'une configuration précédente détecté, réutilisation.
+Detecting location ...	Détection de la localisation ...
+Developer Preview Build	Build d'aperçu développeur
+Disabling user account creation procedure	Annulation de la procédure de création de compte utilisateur
+Documentation: %s | Community support: %s\n	Documentation : %s | Support communautaire : %s\\n
+Error	Erreur
+Expect things to change — or even break — as improvements are made.	Attendez-vous à des changements — voire des anomalies — au fur et à mesure des améliorations.
+First let us set your language, locale and timezone.	Choisissez la langue utilisée dans toute l'interface.
+First login setup is already running on %s.	La configuration de la première connexion est déjà en cours sur %s.
+Generated root password:	Mot de passe root généré :
+Generating locales: 	Génération des locales : 
+Hostname set to: 	Nom d'hôte défini sur : 
+Hostname: 	Nom d'hôte
+IP address: 	Adresse IP : 
+If you are not here to report issues or just test it, %s	Si vous n'êtes pas ici pour signaler des problèmes ou simplement tester, %s
+Invalid hostname: %s 	Nom d'hôte invalide : %s 
+It may include unfinished features or unstable components.\n	Peut inclure des fonctionnalités inachevées ou des composants instables.\\n
+Keyboard layout and variant, ? for a list [ %s ]:	Disposition et variante de clavier, ? pour une liste [ %s ] :
+Keyboard: 	Clavier : 
+Language and region	Langue
+Location not detected. Choose a language.	Localisation non détectée. Choisissez une langue.
+Location not detected. Choose a locale:	Localisation non détectée. Choisissez une locale :
+Network connection timeout!	Timeout de la connexion réseau !
+New hostname [ %s ]: 	Nouveau nom d'hôte [ %s ] : 
+Or continue with CLI setup below...\n	Ou continuez avec la configuration CLI ci-dessous...\\n
+Package upgrade failed — check the connection and run apt update && apt upgrade -y	Échec de la mise à niveau des paquets — vérifiez la connexion et exécutez apt update && apt upgrade -y
+Please enter your choice: [ %s ]:	Entrez votre choix [ %s ] :
+Please provide a username (eg. your first name):	Veuillez fournir un nom d'utilisateur (p. ex. votre prénom) :
+Please provide your real name: 	Veuillez fournir votre vrai nom : 
+Please reboot the system now	Veuillez redémarrer le système maintenant
+Please use this account for your daily work from now on.	Veuillez utiliser ce compte pour votre travail quotidien dès à présent.
+Press Enter to start the first login setup on this console.	Appuyez sur Entrée pour lancer la configuration de la première connexion sur cette console.
+Regenerating SSH host keys lost to power failure...	Régénération des clés hôtes SSH perdues lors d'une coupure de courant...
+Rejected - passwords do not match.	Refusé - les mots de passe ne correspondent pas.
+Repaired missing home directory for %s.	Réparation du répertoire personnel manquant pour %s.
+Repeat user (%s) password:	Répétez le mot de passe de l'utilisateur (%s) :
+Retrying... (%s)	Nouvelle tentative... (%s)
+Root password set from preset.	Mot de passe root défini depuis le préréglage.
+Shell:	Shell :
+Skip generating locales	Ignorer la génération des locales
+Sudo:	Sudo :
+Suggested language: 	Langue suggérée : 
+Support status: %s	Statut du support : %s
+Then open %s in your browser	Ensuite, ouvrez %s dans votre navigateur
+This Armbian image was generated automatically for development and testing purpose.	Cette image Armbian a été générée automatiquement à des fins de développement et de test.
+Try again [%s].	Réessayez [%s].
+Unknown layout or variant: %s	Disposition ou variante inconnue : %s
+Updating package lists and upgrading packages...	Mise à jour des listes de paquets et mise à niveau des paquets...
+User creation failed. Retrying on next login.	Échec de la création de l'utilisateur. Nouvel essai à la prochaine connexion.
+Username %s already exists on the system.	Le nom d'utilisateur %s existe déjà sur le système.
+Waiting for local connection!	En attente de la connexion locale !
+Waiting for network startup to complete...	En attente que le démarrage du réseau soit terminé...
+Waiting for system to finish booting ...	En attente que le système termine son démarrage ...
+Warning: 	Avertissement : 
+Warning: a reboot is needed to finish resizing the filesystem	Avertissement : un redémarrage est nécessaire pour terminer le redimensionnement du système de fichiers
+Warning: setupcon failed. The console keymap applies after the next boot.	Avertissement : setupcon a échoué. La disposition du clavier de la console s'appliquera après le prochain démarrage.
+Weak password, %s!	Mot de passe faible, %s !
+Web configuration available!	Configuration web disponible !
+Welcome to %s! 	Bienvenue sur %s ! 
+You selected %s as your default shell. If you want to use it right away, please logout and login! 	Vous avez choisi %s comme shell par défaut. Si vous voulez l'utiliser immédiatement, déconnectez-vous puis reconnectez-vous ! 
+You selected %s as your default shell. If you want to use it right away, please logout and login! \n\n	Vous avez choisi %s comme shell par défaut. Si vous voulez l'utiliser immédiatement, déconnectez-vous puis reconnectez-vous ! \\n\\n
+another console	une autre console
+community support	support communautaire
+illegal characters in username	caractères interdits dans le nom d'utilisateur
+move	déplacer
+passwordless for sudo group	sans mot de passe pour le groupe sudo
+please do not use this image in production.	veuillez ne pas utiliser cette image en production.
+recommended	recommandé
+select	sélectionner

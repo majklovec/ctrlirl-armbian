@@ -47,7 +47,6 @@ Network connection timeout!	Časový limit siete vypršal!
 New hostname [ %s ]: 	Nový hostiteľ [ %s ]: 
 Or continue with CLI setup below...\n	Alebo pokračujte v nastavení v príkazovej riadke nižšie...\\n
 Package upgrade failed — check the connection and run apt update && apt upgrade -y	Aktualizácia balíчков zlyhala — skontrolujte pripojenie a spusťte príkaz apt update && apt upgrade -y
-Please enter your choice:	Zadajte svoju voľbu: 
 Please enter your choice: [ %s ]:	Zadajte svoju voľbu: [ %s ]: 
 Please provide a username (eg. your first name):	Zadajte používateľské meno (napr. vaše krstné meno): 
 Please provide your real name: 	Zadajte svoje skutočné meno: 
@@ -89,3 +88,5 @@ please do not use this image in production.	tento obraz nepoužívajte v produkc
 recommended	odporúčané
 Shell:	Shell: 
 community support	komunitná podpora
+move	presunúť
+select	vybrať

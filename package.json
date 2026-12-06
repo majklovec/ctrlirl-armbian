@@ -4,10 +4,6 @@
     "private": true,
     "description": "CtrlIRL Armbian image builder and release pipeline",
     "devDependencies": {
-        "semantic-release": "^24.0.0",
-        "@semantic-release/npm": "^12.0.0",
-        "@semantic-release/changelog": "^6.0.0",
-        "@semantic-release/git": "^10.0.0",
-        "@semantic-release/github": "^9.0.0"
+        "semantic-release": "^24.0.0"
     }
 }

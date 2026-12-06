@@ -53,8 +53,7 @@ jobs:
         runs-on: ubuntu-24.04
         permissions:
             contents: write
-            issues: write
-            pull-requests: write
+            actions: read # download build artifacts with the gh CLI
         steps:
             - name: Check out repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,39 +70,80 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
-            - name: Semantic release
+            - name: Compute next armbian version
               id: rel
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  # Latest release tag before this run ("" when there are none)
-                  BEFORE="$(gh release view --json tagName 2>/dev/null | jq -r '.tagName' || true)"
-                  npx semantic-release
-                  # A publish is detected when the latest release tag advanced past
-                  # BEFORE. (Comparing package.json before/after is unreliable: the
-                  # version is committed to the repo, so a release whose computed
-                  # version equals the committed one looks like "no change" even
-                  # though it was published.)
-                  AFTER="$(gh release view --json tagName 2>/dev/null | jq -r '.tagName' || true)"
-                  if [ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ]; then
-                      echo "version=$AFTER" >> "$GITHUB_OUTPUT"
-                      echo "Published release $AFTER"
-                  else
-                      echo "No new release published (latest: ${AFTER:-none})."
+                  # semantic-release only *computes* the next armbian version
+                  # (commit-analyzer + semver); nothing is committed, tagged or
+                  # published here. The published release is tagged with the
+                  # combined ctrlirlVersion-armbianVersion, which
+                  # semantic-release cannot produce on its own.
+                  BEHIND="$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$GITHUB_REF_NAME" \
+                      -q '.status' 2>/dev/null || true)"
+                  if [ "$BEHIND" = "behind" ]; then
+                      echo "Local branch is behind the remote — no new release."
+                      echo "published=false" >> "$GITHUB_OUTPUT"
+                      exit 0
                   fi
+                  # --no-ci keeps semantic-release from demanding CI environment
+                  # variables; its git remote is authenticated with GITHUB_TOKEN.
+                  npx semantic-release --dry-run --no-ci > sr.log 2>&1 || {
+                      cat sr.log
+                      exit 1
+                  }
+                  grep -v "Loaded plugin" sr.log
+                  VERSION="$(sed -n 's/.*The next release version is \([0-9][0-9.]*\)$/\1/p' sr.log | tail -1)"
+                  if [ -z "$VERSION" ]; then
+                      echo "There are no relevant changes, so no new release."
+                      echo "published=false" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+                  echo "Armbian version: $VERSION"
+                  echo "published=true" >> "$GITHUB_OUTPUT"
+                  echo "armbian_version=$VERSION" >> "$GITHUB_OUTPUT"
+
+            - name: Resolve ctrlirl version and tag the release commit
+              if: ${{ steps.rel.outputs.published == 'true' }}
+              id: ctrlirl
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  # The image ships the ctrlirl package, so its release inherits
+                  # the version reported by `ctrlirl --version` — i.e. the latest
+                  # released ctrlirl version (tag "vX.Y.Z" of majklovec/ctrlirl).
+                  TAG="$(gh release view --repo majklovec/ctrlirl --json tagName -q .tagName)"
+                  if [ -z "$TAG" ]; then
+                      echo "Could not resolve the latest ctrlirl release." >&2
+                      exit 1
+                  fi
+                  CTRLIRL_VERSION="${TAG#v}"
+                  echo "CtrlIRL version: $CTRLIRL_VERSION"
+                  echo "version=$CTRLIRL_VERSION" >> "$GITHUB_OUTPUT"
+                  # Tag the commit that triggered this run with the combined
+                  # version: v<ctrlirlVersion>-<armbianVersion> (e.g. v12.19.0-2.1.0)
+                  VER="v${CTRLIRL_VERSION}-${{ steps.rel.outputs.armbian_version }}"
+                  echo "ver=$VER" >> "$GITHUB_OUTPUT"
+                  gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+                      -f ref="refs/tags/$VER" -f sha="$GITHUB_SHA"
 
             - name: Download images
-              if: ${{ steps.rel.outputs.version != '' }}
-              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-              with:
-                  pattern: armbian-*
-                  path: dist
-
-            - name: Rename images with semver
-              if: ${{ steps.rel.outputs.version != '' }}
+              if: ${{ steps.rel.outputs.published == 'true' }}
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  # steps.rel.outputs.version is the full tag (e.g. v1.2.3)
-                  VER="${{ steps.rel.outputs.version }}"
+                  mkdir -p dist
+                  for cfg in orangepi5-plus orangepi5-plus-emmc; do
+                      gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+                          --name "armbian-$cfg" --dir "dist/$cfg"
+                  done
+
+            - name: Rename images with combined version
+              if: ${{ steps.rel.outputs.published == 'true' }}
+              run: |
+                  VER="${{ steps.ctrlirl.outputs.ver }}"
+                  echo "VER=$VER" >> "$GITHUB_ENV"
                   mkdir -p dist/release
                   for f in dist/*/*.img.xz*; do
                       [ -e "$f" ] || continue
@@ -111,15 +151,22 @@ jobs:
                   done
                   ls -lh dist/release/
 
-            - name: Upload release assets
-              if: ${{ steps.rel.outputs.version != '' }}
+            - name: Create release and upload assets
+              if: ${{ steps.rel.outputs.published == 'true' }}
               env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  VER="${{ steps.rel.outputs.version }}"
-                  ls -1 dist/release/
                   if ! compgen -G "dist/release/*.xz" > /dev/null; then
                       echo "No image assets found in dist/release/ — nothing to upload." >&2
                       exit 1
                   fi
-                  gh release upload "$VER" dist/release/* --clobber
+                  CHANGES="$(gh api "repos/$GITHUB_REPOSITORY/compare/v${{ steps.rel.outputs.armbian_version }}...$GITHUB_SHA" \
+                      -q '.commits[] | "- " + (.commit.message | split("\n")[0])' 2>/dev/null || \
+                      echo "- see the commit history")"
+                  gh release create "${{ steps.ctrlirl.outputs.ver }}" dist/release/* \
+                      --target "$GITHUB_SHA" \
+                      --title "${{ steps.ctrlirl.outputs.ver }}" \
+                      --notes "CtrlIRL images for ctrlirl v${{ steps.ctrlirl.outputs.version }}.
+
+                  Changes since v${{ steps.rel.outputs.armbian_version }}:
+                  $CHANGES"

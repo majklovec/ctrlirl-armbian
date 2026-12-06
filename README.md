@@ -86,8 +86,10 @@ The workflow defaults to GitHub's `ubuntu-24.04-arm` runner. If disk space runs 
 2. Use Balena Etcher (https://www.balena.io/etcher/) to flash the images to SD cards.
 3. Or manually write the image to the SD card using `dd`:
 
+Release tags (and asset names) combine both versions: `v<ctrlirlVersion>-<armbianVersion>`, e.g. the image built against ctrlirl 12.19.0 from armbian release 2.0.0 is tagged `v12.19.0-2.0.0`.
+
 ```bash
-VERSION=v1.0.2
+VERSION=v12.19.0-2.0.0
 NAME=$VERSION-Armbian_CtrlIRL_26.11.0-trunk_Orangepi5-plus_resolute_vendor_6.1.172_minimal.img.xz
 URL=https://github.com/majklovec/ctrlirl-armbian/releases/download/$VERSION/$NAME
 

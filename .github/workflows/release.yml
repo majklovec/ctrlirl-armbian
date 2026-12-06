@@ -130,11 +130,21 @@ jobs:
                   # version: v<ctrlirlVersion>-<armbianVersion> (e.g. v12.19.0-2.1.0)
                   VER="v${CTRLIRL_VERSION}-${{ steps.rel.outputs.armbian_version }}"
                   echo "ver=$VER" >> "$GITHUB_OUTPUT"
+                  # The combined version is the identity of this release: if it
+                  # already exists (an earlier run published the same
+                  # ctrlirl+armbian pair), there is nothing to do — creating the
+                  # tag would fail with HTTP 422 "Reference already exists".
+                  if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VER" >/dev/null 2>&1; then
+                      echo "Combined release $VER already exists - skipping."
+                      echo "published=false" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+                  echo "published=true" >> "$GITHUB_OUTPUT"
                   gh api "repos/$GITHUB_REPOSITORY/git/refs" \
                       -f ref="refs/tags/$VER" -f sha="$GITHUB_SHA"
 
             - name: Download images
-              if: ${{ steps.rel.outputs.published == 'true' }}
+              if: ${{ steps.ctrlirl.outputs.published == 'true' }}
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
@@ -145,7 +155,7 @@ jobs:
                   done
 
             - name: Rename images with combined version
-              if: ${{ steps.rel.outputs.published == 'true' }}
+              if: ${{ steps.ctrlirl.outputs.published == 'true' }}
               run: |
                   VER="${{ steps.ctrlirl.outputs.ver }}"
                   echo "VER=$VER" >> "$GITHUB_ENV"
@@ -157,7 +167,7 @@ jobs:
                   ls -lh dist/release/
 
             - name: Create release and upload assets
-              if: ${{ steps.rel.outputs.published == 'true' }}
+              if: ${{ steps.ctrlirl.outputs.published == 'true' }}
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |

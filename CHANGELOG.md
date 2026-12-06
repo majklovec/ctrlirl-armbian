@@ -1,3 +1,16 @@
+# [2.0.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.15.0...v2.0.0) (2026-12-06)
+
+
+### Features
+
+* **firstlogin:**  trim console setup flow ([51ef90c](https://github.com/majklovec/ctrlirl-armbian/commit/51ef90cc4ca9a3c401e96bfd39873087554ca0e4))
+
+
+### BREAKING CHANGES
+
+* **firstlogin:** first login no longer creates a regular user or applies
+locale/timezone on the console; use the web setup wizard instead.
+
 # [1.15.0](https://github.com/majklovec/ctrlirl-armbian/compare/v1.14.0...v1.15.0) (2026-12-05)
 
 

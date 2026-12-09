@@ -273,9 +273,18 @@ if [[ "${BUILD_VARIANT:-sd}" == "emmc" ]]; then
 fi
 
 # ============================================================
-# 11. Ifnames
+# 11. Boot args (ifnames + rootfs safety net)
 # ============================================================
 sed -i 's/^extraargs=.*/& net.ifnames=0/' /boot/armbianEnv.txt
+
+# The overlay ships board-specific u-boot args (overlays=hdmirx, fdtfile,
+# usbstoragequirks). Machine-specific rootfs identifiers MUST NOT be baked
+# in: each build gets a fresh fsuuid, and a stale rootdev=UUID=<build-board>
+# pins the initramfs to a partition that does not exist ("Gave up waiting
+# for root file system device" → busybox). The overlay file therefore ships
+# no rootdev/rootfstype; if a future edit reintroduces them, strip them and
+# let Armbian's generated boot script derive root from the actual fsuuid.
+sed -i -e '/^rootdev=/d' -e '/^rootfstype=/d' /boot/armbianEnv.txt
 
 # ============================================================
 # 12. NetworkManager

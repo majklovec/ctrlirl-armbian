@@ -85,12 +85,34 @@ jobs:
                   # published here. The published release is tagged with the
                   # combined ctrlirlVersion-armbianVersion, which
                   # semantic-release cannot produce on its own.
-                  BEHIND="$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$GITHUB_REF_NAME" \
-                      -q '.status' 2>/dev/null || true)"
-                  if [ "$BEHIND" = "behind" ]; then
-                      echo "Local branch is behind the remote — no new release."
+                  REMOTE_TIP="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" \
+                      -q .object.sha 2>/dev/null || true)"
+                  if [ -n "$REMOTE_TIP" ] && [ "$REMOTE_TIP" != "$GITHUB_SHA" ]; then
+                      echo "A newer commit is already on $GITHUB_REF_NAME — this run's release is superseded."
                       echo "published=false" >> "$GITHUB_OUTPUT"
                       exit 0
+                  fi
+                  # Re-baseline semantic-release on the last *released* armbian
+                  # version. This workflow only creates combined tags
+                  # (v<ctrlirlVersion>-<armbianVersion>), so the plain
+                  # v<version> tags it computes against are frozen: the version
+                  # never advances past the last real release (it kept
+                  # computing 3.0.0 forever), and any new release was
+                  # "skipped" because the same combined tag already existed.
+                  # Point a temporary local tag at the newest reachable
+                  # combined tag so the bump is computed from the armbian
+                  # commits since that release.
+                  LAST_RELEASE="$(git tag --merged HEAD \
+                      | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+(\.[0-9]+)+$' \
+                      | sort -V | tail -1 || true)"
+                  BASE_ARMBIAN=""
+                  if [ -n "$LAST_RELEASE" ]; then
+                      BASE_ARMBIAN="${LAST_RELEASE##*-}"
+                      if ! git rev-parse -q --verify "refs/tags/v$BASE_ARMBIAN" >/dev/null; then
+                          echo "Baselining on last release $LAST_RELEASE (armbian v$BASE_ARMBIAN)."
+                          git tag "v$BASE_ARMBIAN" "$LAST_RELEASE"
+                      fi
+                      echo "prev_tag=$LAST_RELEASE" >> "$GITHUB_OUTPUT"
                   fi
                   # --no-ci keeps semantic-release from demanding CI environment
                   # variables; its git remote is authenticated with GITHUB_TOKEN.
@@ -101,9 +123,20 @@ jobs:
                   grep -v "Loaded plugin" sr.log
                   VERSION="$(sed -n 's/.*The next release version is \([0-9][0-9.]*\)$/\1/p' sr.log | tail -1)"
                   if [ -z "$VERSION" ]; then
-                      echo "There are no relevant changes, so no new release."
-                      echo "published=false" >> "$GITHUB_OUTPUT"
-                      exit 0
+                      # No armbian code change since the last release. Keep the
+                      # last released armbian version anyway: a workflow_dispatch
+                      # (triggered by a new ctrlirl release) still needs a release
+                      # carrying the updated ctrlirl package under the combined
+                      # tag. If that combined tag already exists, the next step
+                      # skips the publish.
+                      if [ -n "$BASE_ARMBIAN" ]; then
+                          echo "No armbian changes; keeping last released version $BASE_ARMBIAN."
+                          VERSION="$BASE_ARMBIAN"
+                      else
+                          echo "There are no relevant changes, so no new release."
+                          echo "published=false" >> "$GITHUB_OUTPUT"
+                          exit 0
+                      fi
                   fi
                   echo "Armbian version: $VERSION"
                   echo "published=true" >> "$GITHUB_OUTPUT"
@@ -175,13 +208,18 @@ jobs:
                       echo "No image assets found in dist/release/ — nothing to upload." >&2
                       exit 1
                   fi
-                  CHANGES="$(gh api "repos/$GITHUB_REPOSITORY/compare/v${{ steps.rel.outputs.armbian_version }}...$GITHUB_SHA" \
-                      -q '.commits[] | "- " + (.commit.message | split("\n")[0])' 2>/dev/null || \
-                      echo "- see the commit history")"
+                  PREV_TAG="${{ steps.rel.outputs.prev_tag }}"
+                  if [ -n "$PREV_TAG" ]; then
+                      CHANGES="$(gh api "repos/$GITHUB_REPOSITORY/compare/$PREV_TAG...$GITHUB_SHA" \
+                          -q '.commits[] | "- " + (.commit.message | split("\n")[0])' 2>/dev/null || \
+                          echo "- see the commit history")"
+                  else
+                      CHANGES="- see the commit history"
+                  fi
                   gh release create "${{ steps.ctrlirl.outputs.ver }}" dist/release/* \
                       --target "$GITHUB_SHA" \
                       --title "${{ steps.ctrlirl.outputs.ver }}" \
                       --notes "CtrlIRL images for ctrlirl v${{ steps.ctrlirl.outputs.version }}.
 
-                  Changes since v${{ steps.rel.outputs.armbian_version }}:
+                  Changes since ${PREV_TAG:-(the beginning)}:
                   $CHANGES"

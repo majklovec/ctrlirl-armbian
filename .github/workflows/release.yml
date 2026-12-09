@@ -5,7 +5,7 @@ on:
     push:
         branches: [main]
         paths:
-            - .github/workflows/build-armbian.yml
+            - .github/workflows/release.yml
             - build.sh
             - 'userpatches/**'
             - package.json

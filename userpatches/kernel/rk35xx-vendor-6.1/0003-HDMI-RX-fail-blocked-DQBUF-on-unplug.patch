@@ -1,0 +1,85 @@
+From b559f792fe50040b68e32dd94ceb449fbbd8e1e3 Mon Sep 17 00:00:00 2001
+From: Michal Vondracek <dev@michalvondracek.cz>
+Date: Wed, 9 Dec 2026 21:24:51 +0100
+Subject: [PATCH] media: rockchip: hdmirx: fail blocked DQBUF on unplug
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Backport of the CeraLive rk3588-kernel-patches member 0003
+("media: synopsys: hdmirx: fix buffer overflow on repeated HDMI-RX replug",
+Ross Cawston, https://github.com/CERALIVE/rk3588-kernel-patches) to the
+vendor rk_hdmirx driver. The upstream member patches the mainline
+synopsys hdmirx driver; this applies the same mechanism to the vendor
+rk-6.1 tree's drivers/media/platform/rockchip/hdmirx/rk_hdmirx.c, which
+has the same hang but a different codebase.
+
+On HDMI unplug, hdmirx_plugout() kills DMA but leaves the vb2 queue in
+streaming state with every buffer permanently pending: a userspace
+blocked in DQBUF sleeps on vb2's done_wq and only wakes on the
+userspace-side timeout (GStreamer v4l2src: the capture stalls for the
+full timeout before the bus error even reaches the pipeline). Signal
+the queue error while tearing down, so blocked DQBUFs return -EIO /
+POLLERR immediately and the capture element reports the failure at
+once.
+
+  * vb2_queue_error() sets q->error and wakes done_wq; the vb2 wait
+    loop in __vb2_wait_for_done_vb() re-checks q->error and returns
+    -EIO.
+  * vb2 clears q->error in __vb2_queue_cancel() on the next streamoff,
+    so the replug path (hdmirx_plugin → start_streaming) recovers
+    without residue.
+  * All hdmirx_plugout() callers run in process context (workqueue,
+    ioctl, sysfs), so taking stream_lock there is safe; the driver
+    already uses the same mutex in start/stop_streaming.
+
+Verified: compiles clean against rk-6.1-rkr7.2 (arm64,
+CONFIG_VIDEO_ROCKCHIP_HDMIRX=y) and applies with `git am` on the branch
+tip.
+
+Runtime pairing: ctrlirl-coder's source recovery reacts to the v4l2
+bus error within one source-retry interval instead of blocking in the
+device until timeout, so HDMI unplug/replug cycles settle through the
+NULL → PLAYING recovery path.
+
+Upstream reference:
+https://github.com/CERALIVE/rk3588-kernel-patches/tree/main/patches/0003-rockchip-rk3588-hdmirx-plugout-fix-v1.patch
+---
+ drivers/media/platform/rockchip/hdmirx/rk_hdmirx.c | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/drivers/media/platform/rockchip/hdmirx/rk_hdmirx.c b/drivers/media/platform/rockchip/hdmirx/rk_hdmirx.c
+index a7bf39f2d..3c77facda 100644
+--- a/drivers/media/platform/rockchip/hdmirx/rk_hdmirx.c
++++ b/drivers/media/platform/rockchip/hdmirx/rk_hdmirx.c
+@@ -3520,6 +3520,8 @@ static void hdmirx_plugin(struct rk_hdmirx_dev *hdmirx_dev)
+ 
+ static void hdmirx_plugout(struct rk_hdmirx_dev *hdmirx_dev)
+ {
++	struct hdmirx_stream *stream = &hdmirx_dev->stream;
++
+ 	hdmirx_audio_handle_plugged_change(hdmirx_dev, 0);
+ 	extcon_set_state_sync(hdmirx_dev->extcon, EXTCON_JACK_VIDEO_IN, false);
+ 	hdmirx_update_bits(hdmirx_dev, SCDC_CONFIG, POWERPROVIDED, 0);
+@@ -3541,6 +3543,19 @@ static void hdmirx_plugout(struct rk_hdmirx_dev *hdmirx_dev)
+ 	hdmirx_writel(hdmirx_dev, PHYCREG_CONFIG0, 0x0);
+ 	cancel_delayed_work(&hdmirx_dev->delayed_work_res_change);
+ 	cancel_delayed_work(&hdmirx_dev->delayed_work_audio);
++
++	/*
++	 * If V4L2 streaming was active when we killed DMA, signal a fatal
++	 * error on the vb2 queue so any blocked DQBUF returns immediately
++	 * with POLLERR/-EIO instead of hanging on vb2's done_wq until the
++	 * userspace timeout. vb2 clears the error on the next streamoff,
++	 * so the plugin path can restart capture normally.
++	 */
++	mutex_lock(&hdmirx_dev->stream_lock);
++	if (vb2_is_streaming(&stream->buf_queue))
++		vb2_queue_error(&stream->buf_queue);
++	mutex_unlock(&hdmirx_dev->stream_lock);
++
+ 	cpu_latency_qos_update_request(&hdmirx_dev->pm_qos, PM_QOS_DEFAULT_VALUE);
+ 	hdmirx_cancel_cpu_limit_freq(hdmirx_dev);
+ 	cancel_delayed_work(&hdmirx_dev->delayed_work_heartbeat);
+-- 
+2.53.0

@@ -6,6 +6,27 @@ These patches are applied by the Armbian build framework to the
 
 ## Why these exist
 
+`0001`–`0003` target **HDMI-IN (rk_hdmirx)** on RK3588. `0001` + `0002`
+restore **audio capture**, which the vendor kernel regressed. `0003` makes
+**unplug during active capture** fail fast instead of hanging.
+
+### 0003 — fail blocked DQBUF on unplug
+
+Backport of the CeraLive
+[rk3588-kernel-patches](https://github.com/CERALIVE/rk3588-kernel-patches)
+member `0003` (Ross Cawston; upstream patches the *mainline* synopsys
+hdmirx driver, this one applies the same mechanism to the vendor
+`rockchip/hdmirx` driver). `hdmirx_plugout()` kills DMA but left the vb2
+queue in streaming state with every buffer pending, so a userspace blocked
+in `DQBUF` slept on vb2's `done_wq` until the userspace timeout. The patch
+calls `vb2_queue_error()` on teardown so blocked `DQBUF`s return `-EIO` /
+`POLLERR` immediately; vb2 clears the error on the next `streamoff`, so the
+replug path restarts cleanly. This pairs with ctrlirl-coder's source
+recovery: the v4l2 bus error lands within one retry interval instead of
+after a capture stall.
+
+### 0001 + 0002 — audio capture restore
+
 `0001` + `0002` restore **HDMI-IN (rk_hdmirx) audio capture**, which the
 vendor kernel regressed. Upstream commit `78c67d98f221` ("ASoC:
 hdmi-codec: disable capture for HDMI-TX to fix mono audio", armbian
@@ -32,9 +53,11 @@ no `/dev/snd/pcmC3D0c`, `alsasrc device=hw:CARD=rockchiphdmiin` fails with
 | ---- | ------ | ------------ |
 | `0001-HDMI-RX-audio-restore-allow-per-direction-disable.patch` | backport of mainline `f77a066f4ed3` (as armbian linux-rockchip PR #487, commit `e61f83c`) | replaces the unconditional capture zeroing with per-instance `no_i2s_playback` / `no_i2s_capture` / `no_spdif_*` flags; `rk_hdmirx` sets none, so capture survives |
 | `0002-HDMI-RX-audio-startup-shutdown-supported-streams.patch` | backport of mainline `e041a2a55058` (PR #487, commit `2f2652f`) | `hdmi_codec_startup`/`shutdown` no-op on unsupported stream directions instead of erroring |
+| `0003-HDMI-RX-fail-blocked-DQBUF-on-unplug.patch` | backport of CeraLive rk3588-kernel-patches member `0003` (Ross Cawston) to the vendor driver | `vb2_queue_error()` in `hdmirx_plugout()` so blocked `DQBUF`s fail instantly on unplug |
 
-Both apply cleanly on the tip of `rk-6.1-rkr7.2` (verified 2026-12-08 at
-`d54ad2ea`). PR #487 itself was closed without merge (focus moved to
+All three apply cleanly on the tip of `rk-6.1-rkr7.2` (`0001`/`0002`
+verified 2026-12-08 at `d54ad2ea`; `0003` verified 2026-12-09, compiles
+clean with `CONFIG_VIDEO_ROCKCHIP_HDMIRX=y`, `git am` on the branch tip). PR #487 itself was closed without merge (focus moved to
 `rk-6.1-rkr7.2`), and that branch still carries the regression, so the
 patches must stay here until upstream fixes it.
 

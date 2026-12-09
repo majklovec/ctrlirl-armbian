@@ -32,6 +32,7 @@ Two image variants are built from this repo:
     - **Fork caveats:** `mpph265enc`/`mpph264enc` rate props are `bitrate`/`bitrate-max`/`bitrate-min` (bps) — `bps=`/`bps-max=` are gone. CPU copies and RGA → system-memory output are refused unless `GST_MPP_ALLOW_CPU_COPY=1` (e.g. `rgaconvert ! video/x-raw,width=…` feeding a CPU element).
 - **CtrlIRL software**: [ctrlirl](https://github.com/majklovec/ctrlirl) in `/opt/ctrlirl` (installed with Bun) + the `ctrlirl-coder` package from the project apt repo
 - **USB/hardware**: Huawei 4G modem support (deterministic interface naming + MAC via `huawei-net`, storage ignored), capture-card symlinks (`hdmirx` for the HDMI RX, `usb_capture` for UVC devices), USB audio card naming for ctrlirl, USB storage automount
+- **HDMI-IN audio fix**: kernel patches (`userpatches/kernel/rk35xx-vendor-6.1/`, backports from armbian [PR #487](https://github.com/armbian/linux-rockchip/pull/487)) restore the `rockchiphdmiin` ALSA capture PCM that PR #430 regressed — without them the HDMI capture pipelines with `alsasrc device=hw:CARD=rockchiphdmiin` abort with `StateChangeFailure`
 - **Tuning**: XHCI IRQs pinned to big cores (`rk3588-configure-irq-affinity`), SPI bootloader disabled for eMMC boards, LED setup, `ttyFIQ0` console, `cma=128M`, `net.ifnames=0`, and sysctls for low-latency multicast (TTL 65, 8 MB `rmem_max`, no fb tunnels)
 - **MOTD**: live client status, modem count, LAN IPv4 address, and CPU temperature when available, plus system stats. The header reads `role` from `/root/ctrlirl/config.json` first, then falls back to the legacy role files or running services.
 
@@ -48,6 +49,7 @@ Two image variants are built from this repo:
     ├── config-orangepi5-plus.conf      # SD-card image config
     ├── config-orangepi5-plus-emmc.conf # eMMC auto-install image config
     ├── customize-image.sh              # shared image customization
+    ├── kernel/                         # out-of-tree kernel patches (HDMI-IN audio restore)
     └── overlay/                        # files copied into the image
         ├── etc/                        # udev rules, sysctl.d, systemd, MOTD, u-boot params
         └── usr/local/sbin/             # ctrlirl-emmc-install.sh, huawei-net

@@ -5,4 +5,4 @@ extraargs=cma=256M net.ifnames=0
 overlay_prefix=orangepi-5-plus rk3588 rockchip-rk3588
 fdtfile=rockchip/rk3588-orangepi-5-plus.dtb
 overlays=hdmirx
-usbstoragequirks=0x2537:0x1066:u,0x2537:0x1068:u
+usbstoragequirks=0x2537:0x1066:u,0x2537:0x1068:u,0x12d1:0x1506:i

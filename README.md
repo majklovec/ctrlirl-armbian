@@ -55,7 +55,7 @@ Two image variants are built from this repo:
         └── usr/local/sbin/             # ctrlirl-emmc-install.sh, huawei-net
 ```
 
-`build.sh` clones the [Armbian build framework](https://github.com/armbian/build) into `armbian-build/` (if not present), symlinks this repo's `userpatches/` and `output/` into it, and hands off to `compile.sh`.
+`build.sh` clones the [Armbian build framework](https://github.com/armbian/build) into `armbian-build/` (if not present; an existing checkout is refreshed to the tip of `main`, or to `ARMBIAN_FRAMEWORK_REF` if set), symlinks this repo's `userpatches/` and `output/` into it, and hands off to `compile.sh`.
 
 ## Building
 
@@ -81,6 +81,8 @@ Run **Actions → Build Armbian images → Run workflow**, or push changes to `b
 | `armbian-orangepi5-plus-emmc` | `./build.sh orangepi5-plus-emmc COMPRESS_OUTPUTIMAGE=sha,xz` |
 
 The workflow defaults to GitHub's `ubuntu-24.04-arm` runner. If disk space runs out, set the repository Actions variable `ARMBIAN_RUNNER` to the label of a larger ARM64 Linux runner.
+
+To keep repeat runs fast, the workflow caches the whole `armbian-build/` directory (framework checkout plus the framework's own `cache/`: kernel/U-Boot worktrees with compiled objects, rootfs cache, debootstrap sources) under the `armbian-<arch>-<config>-…` key. A cold run builds everything from scratch; warm runs skip most stages. All caches inside the framework are content-hashed and self-validating, so restoring an older entry only costs extra build time, never a wrong image.
 
 ## Flashing
 

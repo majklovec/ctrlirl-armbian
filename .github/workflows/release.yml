@@ -21,7 +21,6 @@ jobs:
         runs-on: ${{ vars.ARMBIAN_RUNNER || 'ubuntu-24.04-arm' }}
         strategy:
             fail-fast: false
-            max-parallel: 2
             matrix:
                 config: [orangepi5-plus, orangepi5-plus-emmc]
 
@@ -31,10 +30,36 @@ jobs:
               with:
                   persist-credentials: false
 
+            - name: Restore build cache
+              # The Armbian image build spends most of its time on work that is
+              # identical between runs: downloading sources/toolchain, compiling
+              # the kernel/U-Boot and building the rootfs tarball. All of that
+              # lives under armbian-build/cache and the framework checkout
+              # itself, so carry them over between runs. build.sh refreshes a
+              # cached framework to the tip of main, and every cache inside the
+              # framework is self-validating (content-hashed), so a stale entry
+              # only costs a rebuild — it can never produce a wrong image.
+              # Keyed per config: the two matrix jobs must not race on the same
+              # cache entry.
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: armbian-build
+                  key: armbian-${{ runner.arch }}-${{ matrix.config }}-${{ hashFiles('userpatches/**') }}
+                  restore-keys: |
+                      armbian-${{ runner.arch }}-${{ matrix.config }}-
+                      armbian-${{ runner.arch }}-
+
             - name: Build image
               env:
                   BUILD_CONFIG: ${{ matrix.config }}
               run: ./build.sh "$BUILD_CONFIG" COMPRESS_OUTPUTIMAGE=sha,xz
+
+            - name: Make build cache readable by the cache action
+              if: always()
+              continue-on-error: true
+              # The Armbian build writes some files as root; the cache action
+              # runs as the unprivileged runner user, so hand the tree over.
+              run: sudo chown -R "$(id -u):$(id -g)" armbian-build
 
             - name: Upload image and checksum
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

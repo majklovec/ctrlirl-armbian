@@ -11,11 +11,21 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FRAMEWORK_DIR="${SCRIPT_DIR}/armbian-build"
 CONFIG_NAME="${1:-orangepi5-plus}"
 
-# --- Clone the Armbian build framework if needed ---
+# --- Clone or refresh the Armbian build framework ---
+# The clone is cheap; what matters is that it is always at the tip of the
+# tracked ref. CI restores a cached $FRAMEWORK_DIR between runs, so the
+# refresh below re-syncs it (a no-op fetch when nothing changed) and keeps
+# the untracked build caches (cache/, output symlink) untouched.
+FRAMEWORK_REF="${ARMBIAN_FRAMEWORK_REF:-main}"
+
 if [[ ! -d "$FRAMEWORK_DIR/.git" ]]; then
-	echo "Cloning Armbian build framework into $FRAMEWORK_DIR ..."
-	git clone --depth=1 --branch=main \
+	echo "Cloning Armbian build framework ($FRAMEWORK_REF) into $FRAMEWORK_DIR ..."
+	git clone --depth=1 --branch "$FRAMEWORK_REF" \
 		https://github.com/armbian/build.git "$FRAMEWORK_DIR"
+else
+	echo "Refreshing cached Armbian build framework ($FRAMEWORK_REF) ..."
+	git -C "$FRAMEWORK_DIR" fetch --depth=1 origin "$FRAMEWORK_REF"
+	git -C "$FRAMEWORK_DIR" checkout -q --force FETCH_HEAD
 fi
 
 # --- Link our userpatches into the framework ---
